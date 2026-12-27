@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#171e2c"><meta name="description" content="AmoonLost'TheOrchid - Moonlit Garden">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>AmoonLost'TheOrchid</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101522;color:#f5eeda;font-family:system-ui,sans-serif;display:flex;justify-content:center}
+main{width:min(100%,760px);padding:14px}.brand{font-weight:800;letter-spacing:2px}.sub{font-size:11px;letter-spacing:4px;color:#d3a8df}
+.panel{border:1px solid #384254;border-radius:15px;overflow:hidden;background:#171e2c;margin-top:12px}
+.hud{display:flex;justify-content:space-between;padding:10px 13px;font-size:12px}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:none}
+.controls{display:flex;justify-content:space-between;align-items:center;padding:16px 2px;gap:12px}
+.pad{display:flex;gap:10px}button{touch-action:none;user-select:none;color:white;background:#242e40;border:1px solid #59677b;border-radius:14px;height:58px;min-width:60px;font-size:22px;font-weight:700;box-shadow:0 3px 0 #111827}
+button:active{background:#6c547e;transform:translateY(2px);box-shadow:none}.jump{min-width:82px;background:#684e78;font-size:13px}
+.note{font-size:12px;line-height:1.6;color:#b8c2d1;padding:12px;background:#171e2c;border-radius:12px}
+#overlay{display:none;text-align:center;padding:18px;background:#29213a;border:1px solid #866b9b;border-radius:12px;margin-top:10px}
+</style>
+</head>
+<body><main>
+<div class="brand">AMOON LOST</div><div class="sub">THE ORCHID</div>
+<div class="panel">
+<div class="hud"><span>🌸 ORCHIDS: <b id="score">0</b>/8</span><span>♥ <b id="lives">3</b></span><span>WORLD 1-1</span></div>
+<canvas id="game" width="800" height="450"></canvas></div>
+<div class="controls"><div class="pad"><button data-k="left">◀</button><button data-k="right">▶</button></div><button class="jump" data-k="jump">JUMP ↑</button></div>
+<div class="note">WORLD 1 — THE MOONLIT GARDEN<br>Gunakan tombol kiri/kanan untuk berjalan dan JUMP untuk melompat. Kumpulkan 8 bunga anggrek dan hindari penjaga taman. Keyboard: A/D atau tombol panah, Space untuk melompat.</div>
+<div id="overlay"><h2 id="result">LEVEL COMPLETE!</h2><p id="resultText"></p><button id="again">Main lagi</button></div>
+<div style="text-align:center;margin:12px"><button id="restart" style="font-size:13px;height:40px">↻ Restart</button></div>
+</main>
+<script src="game.js"></script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
+</body></html>

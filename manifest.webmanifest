@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "AmoonLost'TheOrchid",
+  "short_name": "Amoon Orchid",
+  "description": "A 2D moonlit garden platform adventure.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101522",
+  "theme_color": "#171e2c",
+  "orientation": "landscape",
+  "icons": [
+    {"src":"icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}
