@@ -29,21 +29,21 @@
 
   const sidewalkY = GROUND - 72;
   const npcs = [
-    {id:1,name:"Blue",type:"walker",x:480,y:sidewalkY,w:30,h:45,speed:1.1,direction:1,minX:350,maxX:1150,stopped:false,color:"#2879d0",hair:"#34251e",pattern:"plain",dialogue:["Hey! Nice weather today, isn't it?","I usually take a walk around here.","Well, see you around!"],line:0},
-    {id:2,name:"Pink",type:"standing",x:920,y:sidewalkY,w:30,h:46,color:"#ec82b7",hair:"#553047",pattern:"plain",dialogue:["Oh, hello there!","It's peaceful here, don't you think?","I hope you have a nice day."],line:0},
+    {id:1,name:"Bagas",gender:"male",type:"walker",x:480,y:sidewalkY,w:30,h:45,speed:1.1,direction:1,minX:350,maxX:1150,stopped:false,color:"#2879d0",hair:"#34251e",pattern:"plain",dialogue:["Hey! Nice weather today, isn't it?","I usually take a walk around here.","Well, see you around!"],line:0},
+    {id:2,name:"Putri",gender:"female",type:"standing",x:920,y:sidewalkY,w:30,h:46,color:"#ec82b7",hair:"#553047",pattern:"plain",dialogue:["Oh, hello there!","It's peaceful here, don't you think?","I hope you have a nice day."],line:0},
     {id:3,name:"Black Rider",type:"bike",x:-200,y:GROUND-28,speed:3,direction:1,color:"#202020",bike:"sport"},
     {id:4,name:"Green Rider",type:"bike",x:WORLD+200,y:GROUND-28,speed:2.2,direction:-1,color:"#3c9c58",bike:"classic"},
-    {id:5,name:"Rafi",type:"walker",x:1250,y:sidewalkY,w:30,h:45,speed:0.85,direction:1,minX:1180,maxX:1650,stopped:false,color:"#e6a23c",hair:"#38251c",pattern:"stripes",dialogue:["I like taking the long way home.","The evening air feels nice.","See you later!"],line:0},
-    {id:6,name:"Mira",type:"standing",x:1780,y:sidewalkY,w:30,h:45,color:"#9b70c7",hair:"#29213b",pattern:"dots",dialogue:["I'm waiting for a friend.","They said they'd be here soon.","Have a good day!"],line:0},
+    {id:5,name:"Pahri",gender:"male",type:"walker",x:1250,y:sidewalkY,w:30,h:45,speed:0.85,direction:1,minX:1180,maxX:1650,stopped:false,color:"#e6a23c",hair:"#38251c",pattern:"stripes",dialogue:["I like taking the long way home.","The evening air feels nice.","See you later!"],line:0},
+    {id:6,name:"Yola",gender:"female",type:"standing",x:1780,y:sidewalkY,w:30,h:45,color:"#9b70c7",hair:"#29213b",pattern:"dots",dialogue:["I'm waiting for a friend.","They said they'd be here soon.","Have a good day!"],line:0},
     {id:7,name:"Red Rider",type:"bike",x:-900,y:GROUND-28,speed:2.6,direction:1,color:"#bd3945",bike:"sport"},
-    {id:8,name:"Dimas",type:"walker",x:2250,y:sidewalkY,w:30,h:45,speed:1,direction:-1,minX:2050,maxX:2350,stopped:false,color:"#4b9a78",hair:"#27211c",pattern:"plaid",dialogue:["I walk here every afternoon.","It helps me clear my head.","Take care!"],line:0},
-    {id:9,name:"Sasa",type:"standing",x:2700,y:sidewalkY,w:30,h:45,color:"#e77b68",hair:"#57362d",pattern:"stripes",dialogue:["That shop has the best snacks.","Maybe I'll stop by later.","Bye!"],line:0},
+    {id:8,name:"Iki",gender:"male",type:"walker",x:2250,y:sidewalkY,w:30,h:45,speed:1,direction:-1,minX:2050,maxX:2350,stopped:false,color:"#4b9a78",hair:"#27211c",pattern:"plaid",dialogue:["I walk here every afternoon.","It helps me clear my head.","Take care!"],line:0},
+    {id:9,name:"Zahra",gender:"female",type:"standing",x:2700,y:sidewalkY,w:30,h:45,color:"#e77b68",hair:"#57362d",pattern:"stripes",dialogue:["That shop has the best snacks.","Maybe I'll stop by later.","Bye!"],line:0},
     {id:10,name:"Yellow Rider",type:"bike",x:WORLD+900,y:GROUND-28,speed:2.9,direction:-1,color:"#d5a52e",bike:"classic"},
-    {id:11,name:"Arman",type:"walker",x:3400,y:sidewalkY,w:30,h:45,speed:0.75,direction:1,minX:3300,maxX:3750,stopped:false,color:"#4e78b8",hair:"#30231d",pattern:"dots",dialogue:["The road gets busy around this time.","I prefer walking on the sidewalk.","See you around!"],line:0},
-    {id:12,name:"Naya",type:"standing",x:4050,y:sidewalkY,w:30,h:45,color:"#d66aa5",hair:"#3a2739",pattern:"plaid",dialogue:["I love the little flowers nearby.","They make this place feel warmer.","Have a lovely day!"],line:0},
+    {id:11,name:"Putra",gender:"male",type:"walker",x:3400,y:sidewalkY,w:30,h:45,speed:0.75,direction:1,minX:3300,maxX:3750,stopped:false,color:"#4e78b8",hair:"#30231d",pattern:"dots",dialogue:["The road gets busy around this time.","I prefer walking on the sidewalk.","See you around!"],line:0},
+    {id:12,name:"Adinda",gender:"female",type:"standing",x:4050,y:sidewalkY,w:30,h:45,color:"#d66aa5",hair:"#3a2739",pattern:"plaid",dialogue:["I love the little flowers nearby.","They make this place feel warmer.","Have a lovely day!"],line:0},
     {id:13,name:"Blue Rider",type:"bike",x:-1500,y:GROUND-28,speed:2.4,direction:1,color:"#3978c4",bike:"sport"},
-    {id:14,name:"Bima",type:"walker",x:4850,y:sidewalkY,w:30,h:45,speed:0.9,direction:-1,minX:4700,maxX:5050,stopped:false,color:"#8a9b45",hair:"#30271e",pattern:"stripes",dialogue:["Almost sunset. Time flies, huh?","I should head back soon.","Until next time!"],line:0},
-    {id:15,name:"Luna",type:"standing",x:5450,y:sidewalkY,w:30,h:45,color:"#e4e0d8",hair:"#6b526f",pattern:"plaid",dialogue:["Sometimes a quiet walk is enough.","I hope you find what you're looking for.","Goodbye for now."],line:0}
+    {id:14,name:"Jono",gender:"male",type:"walker",x:4850,y:sidewalkY,w:30,h:45,speed:0.9,direction:-1,minX:4700,maxX:5050,stopped:false,color:"#8a9b45",hair:"#30271e",pattern:"stripes",dialogue:["Almost sunset. Time flies, huh?","I should head back soon.","Until next time!"],line:0},
+    {id:15,name:"Yasmin",gender:"female",type:"standing",x:5450,y:sidewalkY,w:30,h:45,color:"#e4e0d8",hair:"#6b526f",pattern:"plaid",dialogue:["Sometimes a quiet walk is enough.","I hope you find what you're looking for.","Goodbye for now."],line:0}
   ];
 
   const bg = new Image();
@@ -237,7 +237,7 @@
     g.restore();
     g.fillStyle="#efc4a4";g.fillRect(-9,-7,18,19);
     g.fillStyle=n.hair;
-    if(n.id===2){g.fillRect(-11,-10,22,8);g.fillRect(-12,-4,5,19);g.fillRect(7,-4,5,19);}
+    if(n.gender==="female"){g.fillRect(-11,-10,22,8);g.fillRect(-12,-4,5,19);g.fillRect(7,-4,5,19);}
     else{g.fillRect(-10,-10,20,7);g.fillRect(-10,-5,4,6);}
     g.fillStyle="#242424";g.fillRect(3,0,2,2);g.restore();
   }
@@ -297,11 +297,25 @@
   }
   function drawDialogue(){
     if(!dialogue)return;
-    g.fillStyle="rgba(0,0,0,.45)";g.fillRect(0,0,W,H);
-    roundedRect(45,295,710,125,13,"#202633");g.strokeStyle="#a66a9c";g.lineWidth=3;g.strokeRect(45,295,710,125);
-    g.fillStyle="#d99bc8";g.font="bold 18px Arial";g.textAlign="left";g.textBaseline="middle";g.fillText(dialogue.name,70,322);
-    g.fillStyle="#fff";g.font="17px Arial";g.fillText(dialogue.dialogue[dialogue.line]||"...",70,357);
-    g.fillStyle="#c6c6c6";g.font="12px Arial";g.textAlign="right";g.fillText("TAP TO CONTINUE",725,397);
+    // Keep most of the world visible while showing a large speaker portrait.
+    g.fillStyle="rgba(0,0,0,.18)";g.fillRect(0,0,W,H);
+    roundedRect(24,337,548,88,12,"#202633");
+    g.strokeStyle="#a66a9c";g.lineWidth=2;g.stroke();
+    g.fillStyle="#d99bc8";g.font="bold 17px Arial";g.textAlign="left";g.textBaseline="middle";
+    g.fillText(dialogue.name,44,359);
+    g.fillStyle="#fff";g.font="15px Arial";
+    const line=dialogue.dialogue[dialogue.line]||"...";
+    // Wrap long dialogue into two compact lines.
+    const max=500, words=line.split(" ");let rows=[""],idx=0;
+    for(const word of words){const test=rows[idx]?rows[idx]+" "+word:word;if(g.measureText(test).width>max&&rows[idx]){rows.push(word);idx++;}else rows[idx]=test;}
+    rows.slice(0,2).forEach((row,i)=>g.fillText(row,44,382+i*18));
+    g.fillStyle="#c6c6c6";g.font="10px Arial";g.textAlign="right";g.fillText("TAP TO CONTINUE",553,414);
+
+    // Large portrait panel at the right, using the NPC's in-game appearance.
+    roundedRect(610,235,164,190,13,"#202633");
+    g.strokeStyle="#a66a9c";g.lineWidth=2;g.stroke();
+    g.save();g.beginPath();g.rect(620,245,144,143);g.clip();g.translate(692,292);g.scale(3.5,3.5);drawPerson({...dialogue,x:0,y:0,direction:1});g.restore();
+    g.fillStyle="#fff";g.font="bold 12px Arial";g.textAlign="center";g.fillText(dialogue.name,692,397);
   }
   function draw(){
     g.clearRect(0,0,W,H);g.save();
