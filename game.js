@@ -1,4 +1,3 @@
-
 (() => {
   const canvas = document.querySelector("#game");
   const g = canvas.getContext("2d");
@@ -11,6 +10,7 @@
 
   let cam = 0;
   let gameOver = false;
+  let lastTime = 0;
 
   // BACKGROUND
   const bg = new Image();
@@ -25,9 +25,31 @@
   crouchSprites.right.src = "./assets/character/crouch/crouch_right.png";
   crouchSprites.left.src = "./assets/character/crouch/crouch_left.png";
 
-  // CROUCH SIZE
   const CROUCH_SPRITE_SIZE = 120;
   const CROUCH_BOTTOM_RATIO = 447 / 512;
+
+  // JUMP SPRITES — 6 frames, 7 FPS
+  const JUMP_FRAME_COUNT = 6;
+  const JUMP_FPS = 7;
+  const JUMP_FRAME_MS = 1000 / JUMP_FPS;
+  const JUMP_SPRITE_SIZE = 120;
+
+  const jumpSprites = {
+    right: Array.from({ length: JUMP_FRAME_COUNT }, (_, i) => {
+      const img = new Image();
+      img.src = `./assets/character/jump/right/jump_${String(i + 1).padStart(2, "0")}.png`;
+      return img;
+    }),
+    left: Array.from({ length: JUMP_FRAME_COUNT }, (_, i) => {
+      const img = new Image();
+      img.src = `./assets/character/jump/left/jump_${String(i + 1).padStart(2, "0")}.png`;
+      return img;
+    })
+  };
+
+  let jumpFrame = 0;
+  let jumpFrameElapsed = 0;
+  let jumpAnimationActive = false;
 
   // PLAYER
   const player = {
@@ -136,12 +158,18 @@
     }
   }
 
+  function getJumpImage() {
+    const side = player.facing === 1 ? "right" : "left";
+    return jumpSprites[side][jumpFrame];
+  }
+
   // PLAYER DRAWING
   function drawPlayer() {
     const crouchImage = player.facing === 1
       ? crouchSprites.right
       : crouchSprites.left;
 
+    // CROUCH
     if (
       player.crouching &&
       player.grounded &&
@@ -165,6 +193,30 @@
       return;
     }
 
+    // JUMP
+    if (!player.grounded && jumpAnimationActive) {
+      const jumpImage = getJumpImage();
+
+      if (jumpImage && jumpImage.complete && jumpImage.naturalWidth > 0) {
+        const drawX =
+          player.x + player.w / 2 - JUMP_SPRITE_SIZE / 2;
+
+        // Keep the sprite's feet aligned with the physics hitbox.
+        const drawY =
+          player.y + player.h - JUMP_SPRITE_SIZE;
+
+        g.drawImage(
+          jumpImage,
+          drawX,
+          drawY,
+          JUMP_SPRITE_SIZE,
+          JUMP_SPRITE_SIZE
+        );
+
+        return;
+      }
+    }
+
     // STANDING PLACEHOLDER
     g.save();
 
@@ -176,23 +228,18 @@
 
     const h = player.h;
 
-    // Body
     g.fillStyle = "#263238";
     g.fillRect(-player.w / 2, 0, player.w, h);
 
-    // Head
     g.fillStyle = "#f0c5a0";
     g.fillRect(-12, -14, 24, 18);
 
-    // Hair
     g.fillStyle = "#30251f";
     g.fillRect(-13, -16, 26, 8);
 
-    // Eye
     g.fillStyle = "#222";
     g.fillRect(8, -7, 3, 3);
 
-    // Scarf
     g.fillStyle = "#a66a9c";
     g.fillRect(0, 5, 17, 5);
 
@@ -200,7 +247,7 @@
   }
 
   // UPDATE
-  function update() {
+  function update(deltaMs) {
     if (gameOver) return;
 
     player.vx = 0;
@@ -237,6 +284,19 @@
     if (keysDown.jump && player.grounded && !player.crouching) {
       player.vy = player.jump;
       player.grounded = false;
+      jumpFrame = 0;
+      jumpFrameElapsed = 0;
+      jumpAnimationActive = true;
+    }
+
+    // Advance jump animation at 7 FPS while airborne.
+    if (!player.grounded && jumpAnimationActive) {
+      jumpFrameElapsed += deltaMs;
+
+      while (jumpFrameElapsed >= JUMP_FRAME_MS) {
+        jumpFrameElapsed -= JUMP_FRAME_MS;
+        jumpFrame = (jumpFrame + 1) % JUMP_FRAME_COUNT;
+      }
     }
 
     player.x += player.vx;
@@ -256,6 +316,9 @@
       player.y = groundY - player.h;
       player.vy = 0;
       player.grounded = true;
+      jumpAnimationActive = false;
+      jumpFrame = 0;
+      jumpFrameElapsed = 0;
     }
 
     // CAMERA
@@ -293,6 +356,10 @@
     player.facing = 1;
     player.crouching = false;
 
+    jumpFrame = 0;
+    jumpFrameElapsed = 0;
+    jumpAnimationActive = false;
+
     Object.keys(keysDown).forEach(k => {
       keysDown[k] = false;
     });
@@ -308,12 +375,16 @@
   if (again) again.addEventListener("click", resetGame);
 
   // GAME LOOP
-  function loop() {
-    update();
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const deltaMs = Math.min(timestamp - lastTime, 50);
+    lastTime = timestamp;
+
+    update(deltaMs);
     draw();
     requestAnimationFrame(loop);
   }
 
   resetGame();
-  loop();
+  requestAnimationFrame(loop);
 })();
