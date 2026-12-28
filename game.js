@@ -26,8 +26,15 @@
   const maxZoom = 1.50;
   const zoomStep = 0.05;
 
-  const cameraSmoothX = 0.12;
-  const cameraSmoothY = 0.14;
+  // =====================================
+  // GAME STATE
+  // =====================================
+
+  let gameStarted = false;
+  let paused = false;
+  let confirmRestart = false;
+  let dialogueNPC = null;
+  let lastTime = 0;
 
   // =====================================
   // BACKGROUND
@@ -43,26 +50,19 @@
   const player = {
     x: 80,
     y: groundY - 48,
-
     w: 34,
     h: 48,
-
     standingH: 48,
     crouchH: 27,
-
     vx: 0,
     vy: 0,
-
     speed: 4,
     jump: -12,
-
     grounded: true,
     facing: 1,
-
     crouching: false,
     punching: false,
     punchTimer: 0,
-
     dashTimer: 0,
     dashDirection: 1
   };
@@ -74,26 +74,88 @@
     down: false
   };
 
-  let gameStarted = false;
-  let lastTime = 0;
+  // =====================================
+  // NPC DATA
+  // =====================================
+
+  const npcs = [
+    {
+      id: 1,
+      name: "Blue",
+      type: "walker",
+      x: 480,
+      y: groundY - 45,
+      w: 30,
+      h: 45,
+      speed: 1.1,
+      direction: 1,
+      minX: 350,
+      maxX: 1150,
+      stopped: false,
+      color: "#2879d0",
+      hair: "#34251e",
+      dialogue: [
+        "Hey! Nice weather today, isn't it?",
+        "I usually take a walk around here.",
+        "Well, see you around!"
+      ],
+      line: 0
+    },
+    {
+      id: 2,
+      name: "Pink",
+      type: "standing",
+      x: 920,
+      y: groundY - 46,
+      w: 30,
+      h: 46,
+      color: "#ec82b7",
+      hair: "#553047",
+      dialogue: [
+        "Oh, hello there!",
+        "It's peaceful here, don't you think?",
+        "I hope you have a nice day."
+      ],
+      line: 0
+    },
+    {
+      id: 3,
+      name: "Black Rider",
+      type: "bike",
+      x: -200,
+      y: groundY - 28,
+      speed: 3.0,
+      direction: 1,
+      color: "#202020",
+      bike: "sport"
+    },
+    {
+      id: 4,
+      name: "Green Rider",
+      type: "bike",
+      x: worldWidth + 200,
+      y: groundY - 28,
+      speed: 2.2,
+      direction: -1,
+      color: "#3c9c58",
+      bike: "classic"
+    }
+  ];
 
   // =====================================
   // INPUT
   // =====================================
 
   function setKey(name, value) {
-    if (name in keys) {
-      keys[name] = value;
-    }
+    if (name in keys) keys[name] = value;
   }
-
-  // MOBILE MOVEMENT BUTTONS
 
   document.querySelectorAll("[data-k]").forEach(btn => {
     const name = btn.dataset.k;
 
     btn.addEventListener("pointerdown", e => {
       e.preventDefault();
+      if (paused || dialogueNPC) return;
 
       setKey(name, true);
 
@@ -112,32 +174,45 @@
     btn.addEventListener("lostpointercapture", release);
   });
 
-  // MOBILE ACTION BUTTONS
-
   document.querySelectorAll("[data-action]").forEach(btn => {
     btn.addEventListener("pointerdown", e => {
       e.preventDefault();
 
-      const action = btn.dataset.action;
+      if (paused || dialogueNPC) return;
 
-      if (action === "dashBackward") {
+      if (btn.dataset.action === "dashBackward") {
         dash(-1);
       }
 
-      if (action === "dashForward") {
+      if (btn.dataset.action === "dashForward") {
         dash(1);
       }
 
-      if (action === "punch") {
+      if (btn.dataset.action === "punch") {
         punch();
       }
     });
   });
 
+  // =====================================
   // KEYBOARD
+  // =====================================
 
   document.addEventListener("keydown", e => {
     const key = e.key.toLowerCase();
+
+    if (key === "escape") {
+      if (confirmRestart) {
+        confirmRestart = false;
+      } else if (dialogueNPC) {
+        closeDialogue();
+      } else {
+        togglePause();
+      }
+      return;
+    }
+
+    if (paused || dialogueNPC || !gameStarted) return;
 
     if (key === "arrowleft" || key === "a") {
       setKey("left", true);
@@ -147,11 +222,7 @@
       setKey("right", true);
     }
 
-    if (
-      key === "arrowup" ||
-      key === "w" ||
-      key === " "
-    ) {
+    if (key === "arrowup" || key === "w" || key === " ") {
       setKey("jump", true);
     }
 
@@ -193,11 +264,7 @@
       setKey("right", false);
     }
 
-    if (
-      key === "arrowup" ||
-      key === "w" ||
-      key === " "
-    ) {
+    if (key === "arrowup" || key === "w" || key === " ") {
       setKey("jump", false);
     }
 
@@ -207,13 +274,11 @@
   });
 
   window.addEventListener("blur", () => {
-    Object.keys(keys).forEach(k => {
-      keys[k] = false;
-    });
+    Object.keys(keys).forEach(k => keys[k] = false);
   });
 
   // =====================================
-  // ZOOM SYSTEM
+  // ZOOM
   // =====================================
 
   function changeZoom(amount) {
@@ -227,24 +292,16 @@
 
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
-
-    changeZoom(
-      e.deltaY < 0 ? zoomStep : -zoomStep
-    );
+    changeZoom(e.deltaY < 0 ? zoomStep : -zoomStep);
   }, { passive: false });
-
-  // PINCH ZOOM
 
   let pinchDistance = 0;
   let pinchStartZoom = 1;
 
   canvas.addEventListener("touchstart", e => {
     if (e.touches.length === 2) {
-      const dx =
-        e.touches[0].clientX - e.touches[1].clientX;
-
-      const dy =
-        e.touches[0].clientY - e.touches[1].clientY;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
 
       pinchDistance = Math.hypot(dx, dy);
       pinchStartZoom = zoom;
@@ -255,21 +312,14 @@
     if (e.touches.length === 2) {
       e.preventDefault();
 
-      const dx =
-        e.touches[0].clientX - e.touches[1].clientX;
-
-      const dy =
-        e.touches[0].clientY - e.touches[1].clientY;
-
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
       const distance = Math.hypot(dx, dy);
 
       if (pinchDistance > 0) {
         zoom = Math.max(
           minZoom,
-          Math.min(
-            maxZoom,
-            pinchStartZoom * distance / pinchDistance
-          )
+          Math.min(maxZoom, pinchStartZoom * distance / pinchDistance)
         );
 
         updateCamera(true);
@@ -278,109 +328,308 @@
   }, { passive: false });
 
   canvas.addEventListener("touchend", e => {
-    if (e.touches.length < 2) {
-      pinchDistance = 0;
-    }
+    if (e.touches.length < 2) pinchDistance = 0;
   });
 
   // =====================================
-  // DASH
+  // PLAYER ACTIONS
   // =====================================
 
   function dash(direction) {
-    if (!gameStarted) return;
+    if (!gameStarted || paused) return;
 
     player.dashDirection = direction;
     player.dashTimer = 10;
     player.facing = direction;
   }
 
-  // =====================================
-  // PUNCH
-  // =====================================
-
   function punch() {
-    if (!gameStarted) return;
+    if (!gameStarted || paused) return;
 
     player.punching = true;
     player.punchTimer = 12;
   }
 
   // =====================================
-  // CAMERA FOLLOW
+  // PAUSE AND RESTART
+  // =====================================
+
+  function togglePause() {
+    if (!gameStarted) return;
+
+    paused = !paused;
+    confirmRestart = false;
+    clearKeys();
+  }
+
+  function clearKeys() {
+    Object.keys(keys).forEach(k => keys[k] = false);
+  }
+
+  function askRestart() {
+    confirmRestart = true;
+  }
+
+  function cancelRestart() {
+    confirmRestart = false;
+  }
+
+  function confirmRestartGame() {
+    confirmRestart = false;
+    paused = false;
+    dialogueNPC = null;
+    resetGame();
+    gameStarted = true;
+  }
+
+  // =====================================
+  // NPC INTERACTION
+  // =====================================
+
+  function talkToNPC(npc) {
+    if (!gameStarted || paused || dialogueNPC) return;
+
+    if (npc.type === "walker") {
+      npc.stopped = true;
+    }
+
+    dialogueNPC = npc;
+    npc.line = 0;
+    clearKeys();
+  }
+
+  function closeDialogue() {
+    if (dialogueNPC && dialogueNPC.type === "walker") {
+      dialogueNPC.stopped = false;
+    }
+
+    dialogueNPC = null;
+  }
+
+  function nextDialogue() {
+    if (!dialogueNPC) return;
+
+    dialogueNPC.line++;
+
+    if (dialogueNPC.line >= dialogueNPC.dialogue.length) {
+      closeDialogue();
+    }
+  }
+
+  // =====================================
+  // CAMERA
   // =====================================
 
   function updateCamera(snap = false) {
     const visibleWidth = W / zoom;
     const visibleHeight = H / zoom;
 
-    // Titik tengah karakter
-    const playerCenterX =
-      player.x + player.w / 2;
+    const playerCenterX = player.x + player.w / 2;
+    const playerCenterY = player.y + player.h / 2;
 
-    const playerCenterY =
-      player.y + player.h / 2;
+    const targetX = playerCenterX - visibleWidth / 2;
+    const targetY = playerCenterY - visibleHeight / 2;
 
-    // Posisi kamera agar karakter
-    // berada di tengah layar
-    const targetX =
-      playerCenterX - visibleWidth / 2;
+    const maxCamX = Math.max(0, worldWidth - visibleWidth);
+    const maxCamY = Math.max(0, H - visibleHeight);
 
-    const targetY =
-      playerCenterY - visibleHeight / 2;
-
-    // Batas background horizontal
-    const maxCamX = Math.max(
-      0,
-      worldWidth - visibleWidth
-    );
-
-    // Batas background vertikal
-    const maxCamY = Math.max(
-      0,
-      H - visibleHeight
-    );
-
-    const wantedX = Math.max(
-      0,
-      Math.min(targetX, maxCamX)
-    );
-
-    const wantedY = Math.max(
-      0,
-      Math.min(targetY, maxCamY)
-    );
+    const wantedX = Math.max(0, Math.min(targetX, maxCamX));
+    const wantedY = Math.max(0, Math.min(targetY, maxCamY));
 
     if (snap) {
       cam = wantedX;
       camY = wantedY;
     } else {
-      cam +=
-        (wantedX - cam) * cameraSmoothX;
-
-      camY +=
-        (wantedY - camY) * cameraSmoothY;
+      cam += (wantedX - cam) * 0.12;
+      camY += (wantedY - camY) * 0.14;
     }
   }
 
   // =====================================
-  // BACKGROUND DRAWING
+  // NPC UPDATE
+  // =====================================
+
+  function updateNPCs() {
+    // NPC 01 berjalan di trotoar
+    const walker = npcs[0];
+
+    if (!walker.stopped && dialogueNPC !== walker) {
+      walker.x += walker.speed * walker.direction;
+
+      if (walker.x >= walker.maxX) {
+        walker.x = walker.maxX;
+        walker.direction = -1;
+      }
+
+      if (walker.x <= walker.minX) {
+        walker.x = walker.minX;
+        walker.direction = 1;
+      }
+    }
+
+    // NPC 03 dan 04 mengendarai motor
+    const rider1 = npcs[2];
+    const rider2 = npcs[3];
+
+    rider1.x += rider1.speed * rider1.direction;
+
+    if (rider1.x > worldWidth + 200) {
+      rider1.x = -200;
+    }
+
+    rider2.x += rider2.speed * rider2.direction;
+
+    if (rider2.x < -200) {
+      rider2.x = worldWidth + 200;
+    }
+  }
+
+  // =====================================
+  // NPC DRAWING
+  // =====================================
+
+  function drawPerson(npc) {
+    g.save();
+
+    g.translate(npc.x, npc.y);
+    g.scale(npc.direction || 1, 1);
+
+    // Legs
+    g.fillStyle = "#25252a";
+    g.fillRect(-9, 29, 7, 16);
+    g.fillRect(2, 29, 7, 16);
+
+    // Shoes
+    g.fillStyle = "#222";
+    g.fillRect(-11, 42, 10, 4);
+    g.fillRect(1, 42, 10, 4);
+
+    // Body
+    g.fillStyle = npc.color;
+    g.fillRect(-11, 10, 22, 21);
+
+    // Arms
+    g.fillStyle = npc.color;
+    g.fillRect(-15, 13, 5, 16);
+    g.fillRect(10, 13, 5, 16);
+
+    // Head
+    g.fillStyle = "#efc4a4";
+    g.fillRect(-9, -7, 18, 19);
+
+    // Hair
+    g.fillStyle = npc.hair;
+
+    if (npc.id === 2) {
+      g.fillRect(-11, -10, 22, 8);
+      g.fillRect(-12, -4, 5, 19);
+      g.fillRect(7, -4, 5, 19);
+    } else {
+      g.fillRect(-10, -10, 20, 7);
+      g.fillRect(-10, -5, 4, 6);
+    }
+
+    // Eyes
+    g.fillStyle = "#242424";
+    g.fillRect(3, 0, 2, 2);
+
+    g.restore();
+  }
+
+  function drawMotorcycle(npc) {
+    g.save();
+
+    g.translate(npc.x, npc.y);
+    g.scale(npc.direction, 1);
+
+    // Wheels
+    g.fillStyle = "#151515";
+
+    g.beginPath();
+    g.arc(-22, 22, 9, 0, Math.PI * 2);
+    g.fill();
+
+    g.beginPath();
+    g.arc(25, 22, 9, 0, Math.PI * 2);
+    g.fill();
+
+    // Wheel centers
+    g.fillStyle = "#999";
+
+    g.beginPath();
+    g.arc(-22, 22, 3, 0, Math.PI * 2);
+    g.fill();
+
+    g.beginPath();
+    g.arc(25, 22, 3, 0, Math.PI * 2);
+    g.fill();
+
+    // Motorcycle body
+    g.fillStyle = npc.bike === "sport" ? "#b52c35" : "#d6b34d";
+
+    if (npc.bike === "sport") {
+      g.beginPath();
+      g.moveTo(-18, 12);
+      g.lineTo(-5, 2);
+      g.lineTo(15, 5);
+      g.lineTo(28, 14);
+      g.lineTo(5, 18);
+      g.lineTo(-18, 12);
+      g.fill();
+    } else {
+      g.fillRect(-17, 8, 39, 10);
+      g.fillRect(-8, 3, 18, 6);
+    }
+
+    // Seat
+    g.fillStyle = "#222";
+    g.fillRect(-7, 0, 18, 5);
+
+    // Rider body
+    g.fillStyle = npc.color;
+    g.fillRect(-5, -17, 15, 18);
+
+    // Rider head
+    g.fillStyle = "#efc4a4";
+    g.fillRect(0, -30, 13, 13);
+
+    // Helmet
+    g.fillStyle = npc.id === 3 ? "#242424" : "#398c54";
+    g.beginPath();
+    g.arc(6, -27, 8, Math.PI, 0);
+    g.fill();
+    g.fillRect(6, -28, 9, 4);
+
+    // Handle
+    g.strokeStyle = "#333";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(16, 6);
+    g.lineTo(25, 0);
+    g.stroke();
+
+    g.restore();
+  }
+
+  function drawNPCs() {
+    npcs.forEach(npc => {
+      if (npc.type === "bike") {
+        drawMotorcycle(npc);
+      } else {
+        drawPerson(npc);
+      }
+    });
+  }
+
+  // =====================================
+  // BACKGROUND
   // =====================================
 
   function drawBackground() {
-    // Langit dasar
     g.fillStyle = "#87ceeb";
+    g.fillRect(0, 0, worldWidth, H);
 
-    g.fillRect(
-      0,
-      0,
-      worldWidth,
-      H
-    );
-
-    if (!bg.complete || !bg.naturalWidth) {
-      return;
-    }
+    if (!bg.complete || !bg.naturalWidth) return;
 
     const scale = H / bg.naturalHeight;
     const tileWidth = bg.naturalWidth * scale;
@@ -390,25 +639,13 @@
       Math.floor(cam / tileWidth) * tileWidth
     );
 
-    const visibleWidth = W / zoom;
-
     const endX = Math.min(
       worldWidth,
-      cam + visibleWidth + tileWidth
+      cam + W / zoom + tileWidth
     );
 
-    for (
-      let x = startX;
-      x < endX;
-      x += tileWidth
-    ) {
-      g.drawImage(
-        bg,
-        x,
-        0,
-        tileWidth,
-        H
-      );
+    for (let x = startX; x < endX; x += tileWidth) {
+      g.drawImage(bg, x, 0, tileWidth, H);
     }
   }
 
@@ -419,21 +656,14 @@
   function drawPlayer() {
     g.save();
 
-    g.translate(
-      player.x + player.w / 2,
-      player.y
-    );
-
+    g.translate(player.x + player.w / 2, player.y);
     g.scale(player.facing, 1);
 
     const h = player.h;
 
     // Shadow
-
     g.fillStyle = "rgba(0,0,0,0.22)";
-
     g.beginPath();
-
     g.ellipse(
       0,
       player.grounded ? h + 3 : h + 12,
@@ -443,42 +673,29 @@
       0,
       Math.PI * 2
     );
-
     g.fill();
 
     // Body
-
     g.fillStyle = "#263238";
-
-    g.fillRect(
-      -player.w / 2,
-      0,
-      player.w,
-      h
-    );
+    g.fillRect(-player.w / 2, 0, player.w, h);
 
     // Head
-
     g.fillStyle = "#f0c5a0";
     g.fillRect(-12, -14, 24, 18);
 
     // Hair
-
     g.fillStyle = "#30251f";
     g.fillRect(-13, -16, 26, 8);
 
     // Eye
-
     g.fillStyle = "#222";
     g.fillRect(8, -7, 3, 3);
 
     // Scarf
-
     g.fillStyle = "#a66a9c";
     g.fillRect(0, 5, 17, 5);
 
     // Punch
-
     if (player.punching) {
       g.fillStyle = "#f0c5a0";
       g.fillRect(15, 12, 22, 8);
@@ -488,39 +705,159 @@
   }
 
   // =====================================
-  // UPDATE GAME
+  // UI HELPERS
+  // =====================================
+
+  function roundedRect(x, y, w, h, radius, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(x, y, w, h, radius);
+    g.fill();
+  }
+
+  function drawButton(x, y, w, h, label, color) {
+    roundedRect(x, y, w, h, 9, color);
+
+    g.fillStyle = "#fff";
+    g.font = "bold 17px Arial";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(label, x + w / 2, y + h / 2);
+  }
+
+  // =====================================
+  // PAUSE BUTTON
+  // =====================================
+
+  function drawPauseButton() {
+    roundedRect(W - 54, 12, 42, 38, 8, "rgba(0,0,0,0.65)");
+
+    g.fillStyle = "#fff";
+    g.fillRect(W - 40, 22, 5, 18);
+    g.fillRect(W - 28, 22, 5, 18);
+  }
+
+  // =====================================
+  // PAUSE MENU
+  // =====================================
+
+  function drawPauseMenu() {
+    g.fillStyle = "rgba(0,0,0,0.65)";
+    g.fillRect(0, 0, W, H);
+
+    roundedRect(230, 85, 340, 280, 18, "#252936");
+
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "bold 30px Arial";
+    g.fillText("PAUSED", 400, 135);
+
+    drawButton(300, 180, 200, 48, "RESUME", "#348b59");
+    drawButton(300, 245, 200, 48, "RESTART", "#a94b4b");
+  }
+
+  // =====================================
+  // RESTART CONFIRMATION
+  // =====================================
+
+  function drawRestartConfirmation() {
+    g.fillStyle = "rgba(0,0,0,0.78)";
+    g.fillRect(0, 0, W, H);
+
+    roundedRect(155, 115, 490, 220, 16, "#252936");
+
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "bold 21px Arial";
+
+    g.fillText(
+      "Are you sure you want to",
+      400,
+      165
+    );
+
+    g.fillText(
+      "restart the game?",
+      400,
+      195
+    );
+
+    drawButton(235, 240, 140, 48, "YES", "#348b59");
+    drawButton(425, 240, 140, 48, "NO", "#a94b4b");
+  }
+
+  // =====================================
+  // NPC DIALOGUE
+  // =====================================
+
+  function drawDialogue() {
+    if (!dialogueNPC) return;
+
+    g.fillStyle = "rgba(0,0,0,0.45)";
+    g.fillRect(0, 0, W, H);
+
+    roundedRect(45, 295, 710, 125, 13, "#202633");
+
+    g.strokeStyle = "#a66a9c";
+    g.lineWidth = 3;
+    g.strokeRect(45, 295, 710, 125);
+
+    g.fillStyle = "#d99bc8";
+    g.font = "bold 18px Arial";
+    g.textAlign = "left";
+    g.textBaseline = "middle";
+
+    g.fillText(dialogueNPC.name, 70, 322);
+
+    g.fillStyle = "#fff";
+    g.font = "17px Arial";
+
+    g.fillText(
+      dialogueNPC.dialogue[dialogueNPC.line],
+      70,
+      357
+    );
+
+    g.fillStyle = "#c6c6c6";
+    g.font = "12px Arial";
+    g.textAlign = "right";
+
+    g.fillText(
+      "TAP TO CONTINUE",
+      725,
+      397
+    );
+  }
+
+  // =====================================
+  // UPDATE
   // =====================================
 
   function update() {
-    if (!gameStarted) return;
+    if (!gameStarted || paused || dialogueNPC) return;
 
     player.vx = 0;
 
     // CROUCH
-
     const wasCrouching = player.crouching;
 
-    player.crouching =
-      keys.down && player.grounded;
+    player.crouching = keys.down && player.grounded;
 
     if (player.grounded) {
       if (player.crouching && !wasCrouching) {
-        player.y +=
-          player.standingH - player.crouchH;
-
+        player.y += player.standingH - player.crouchH;
         player.h = player.crouchH;
       }
 
       if (!player.crouching && wasCrouching) {
-        player.y -=
-          player.standingH - player.crouchH;
-
+        player.y -= player.standingH - player.crouchH;
         player.h = player.standingH;
       }
     }
 
     // MOVEMENT
-
     if (!player.crouching) {
       if (keys.left) {
         player.vx = -player.speed;
@@ -534,50 +871,31 @@
     }
 
     // DASH
-
     if (player.dashTimer > 0) {
-      player.vx =
-        player.dashDirection * 11;
-
+      player.vx = player.dashDirection * 11;
       player.dashTimer--;
     }
 
     // JUMP
-
-    if (
-      keys.jump &&
-      player.grounded &&
-      !player.crouching
-    ) {
+    if (keys.jump && player.grounded && !player.crouching) {
       player.vy = player.jump;
       player.grounded = false;
     }
 
-    // HORIZONTAL MOVEMENT
-
     player.x += player.vx;
 
     // GRAVITY
-
     player.vy += gravity;
     player.y += player.vy;
 
     // WORLD BOUNDARIES
-
     player.x = Math.max(
       0,
-      Math.min(
-        worldWidth - player.w,
-        player.x
-      )
+      Math.min(worldWidth - player.w, player.x)
     );
 
-    // GROUND COLLISION
-
-    if (
-      player.y + player.h >= groundY &&
-      player.vy >= 0
-    ) {
+    // GROUND
+    if (player.y + player.h >= groundY && player.vy >= 0) {
       player.y = groundY - player.h;
       player.vy = 0;
       player.grounded = true;
@@ -586,20 +904,18 @@
     }
 
     // PUNCH TIMER
-
     if (player.punchTimer > 0) {
       player.punchTimer--;
     } else {
       player.punching = false;
     }
 
-    // CAMERA
-
+    updateNPCs();
     updateCamera();
   }
 
   // =====================================
-  // DRAW GAME
+  // DRAW
   // =====================================
 
   function draw() {
@@ -607,95 +923,42 @@
 
     g.save();
 
-    // Kamera menggunakan koordinat dunia
     g.translate(W / 2, H / 2);
     g.scale(zoom, zoom);
-    g.translate(-W / (2 * zoom), -H / (2 * zoom));
-    g.translate(-cam, -camY);
+    g.translate(-W / 2 - cam, -H / 2 - camY);
 
     drawBackground();
+    drawNPCs();
     drawPlayer();
 
     g.restore();
-  }
 
-  // =====================================
-  // RESET GAME
-  // =====================================
-
-  function resetGame() {
-    player.x = 80;
-    player.y = groundY - player.standingH;
-    player.h = player.standingH;
-
-    player.vx = 0;
-    player.vy = 0;
-
-    player.grounded = true;
-    player.facing = 1;
-
-    player.crouching = false;
-    player.punching = false;
-
-    player.punchTimer = 0;
-    player.dashTimer = 0;
-    player.dashDirection = 1;
-
-    Object.keys(keys).forEach(k => {
-      keys[k] = false;
-    });
-
-    zoom = 1;
-    cam = 0;
-    camY = 0;
-
-    updateCamera(true);
-  }
-
-  // =====================================
-  // START GAME
-  // =====================================
-
-  window.startGame = () => {
-    resetGame();
-    gameStarted = true;
-  };
-
-  // =====================================
-  // RESTART BUTTON
-  // =====================================
-
-  const again = document.querySelector("#again");
-
-  if (again) {
-    again.addEventListener("click", () => {
-      resetGame();
-      gameStarted = true;
-    });
-  }
-
-  // =====================================
-  // GAME LOOP
-  // =====================================
-
-  function loop(timestamp) {
-    if (!lastTime) {
-      lastTime = timestamp;
+    // UI berada di koordinat layar
+    if (gameStarted) {
+      drawPauseButton();
     }
 
-    lastTime = timestamp;
+    if (dialogueNPC) {
+      drawDialogue();
+    }
 
-    update();
-    draw();
+    if (paused) {
+      drawPauseMenu();
+    }
 
-    requestAnimationFrame(loop);
+    if (confirmRestart) {
+      drawRestartConfirmation();
+    }
   }
 
   // =====================================
-  // START ENGINE
+  // CANVAS CLICK / NPC TAP
   // =====================================
 
-  resetGame();
-  requestAnimationFrame(loop);
+  canvas.addEventListener("click", e => {
+    const rect = canvas.getBoundingClientRect();
 
-})();
+    const sx = (e.clientX - rect.left) * W / rect.width;
+    const sy = (e.clientY - rect.top) * H / rect.height;
+
+    if (!gameSta
