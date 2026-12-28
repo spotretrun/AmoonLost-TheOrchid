@@ -13,6 +13,7 @@
 
   let cam = 0;
   let lastTime = 0;
+  let gameStarted = false;
 
   // BACKGROUND
   const bg = new Image();
@@ -65,6 +66,8 @@
 
   // ACTIONS
   function performAction(action) {
+    if (!gameStarted) return;
+
     if (action === "dashForward" && player.dashCooldown <= 0) {
       player.dashTimer = 180;
       player.dashCooldown = 650;
@@ -82,7 +85,7 @@
     }
   }
 
-  // MOBILE MOVEMENT BUTTONS
+  // MOBILE MOVEMENT
   document.querySelectorAll("[data-k]").forEach(btn => {
     const name = btn.dataset.k;
 
@@ -140,11 +143,8 @@
     }
 
     if ([
-      "arrowleft",
-      "arrowright",
-      "arrowup",
-      "arrowdown",
-      " "
+      "arrowleft", "arrowright",
+      "arrowup", "arrowdown", " "
     ].includes(key)) {
       e.preventDefault();
     }
@@ -174,11 +174,10 @@
     Object.keys(keysDown).forEach(k => {
       keysDown[k] = false;
     });
-
     previousJump = false;
   });
 
-  // BACKGROUND
+  // BACKGROUND DRAWING
   function drawBackground() {
     g.fillStyle = "#87ceeb";
     g.fillRect(0, 0, W, H);
@@ -198,15 +197,21 @@
   function drawPlayer() {
     g.save();
 
-    const drawX = player.x + player.w / 2;
-    const drawY = player.y;
+    g.translate(
+      player.x + player.w / 2,
+      player.y
+    );
 
-    g.translate(drawX, drawY);
     g.scale(player.facing, 1);
 
     // BODY
     g.fillStyle = "#263238";
-    g.fillRect(-player.w / 2, 0, player.w, player.h);
+    g.fillRect(
+      -player.w / 2,
+      0,
+      player.w,
+      player.h
+    );
 
     // HEAD
     g.fillStyle = "#f0c5a0";
@@ -231,7 +236,6 @@
 
       g.strokeStyle = "#fff";
       g.lineWidth = 2;
-
       g.beginPath();
       g.moveTo(32, 5);
       g.lineTo(43, 0);
@@ -245,6 +249,8 @@
 
   // UPDATE
   function update(deltaMs) {
+    if (!gameStarted) return;
+
     player.vx = 0;
 
     // CROUCH
@@ -279,7 +285,10 @@
     // DASH
     if (player.dashTimer > 0) {
       player.vx = player.dashDirection * player.dashSpeed;
-      player.dashTimer = Math.max(0, player.dashTimer - deltaMs);
+      player.dashTimer = Math.max(
+        0,
+        player.dashTimer - deltaMs
+      );
     }
 
     // DOUBLE JUMP
@@ -351,9 +360,7 @@
 
     g.save();
     g.translate(-cam, 0);
-
     drawPlayer();
-
     g.restore();
   }
 
@@ -386,6 +393,12 @@
 
     cam = 0;
   }
+
+  // START GAME
+  window.startGame = () => {
+    resetGame();
+    gameStarted = true;
+  };
 
   // RESTART
   const restart = document.querySelector("#restart");
