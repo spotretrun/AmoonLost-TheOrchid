@@ -20,18 +20,30 @@
   let started = false, paused = false, confirmRestart = false;
   let dialogue = null, raf = 0;
 
-  const keys = { left:false, right:false, jump:false, down:false };
+  const keys = { left:false, right:false, up:false, jump:false, down:false };
   const player = {
     x:80, y:GROUND-48, w:34, h:48, standingH:48, crouchH:27,
     vx:0, vy:0, speed:4, jumpPower:-12, grounded:true, facing:1,
-    crouching:false, punching:false, punchTimer:0, dashTimer:0, dashDirection:1
+    crouching:false, depth:0, punching:false, punchTimer:0, dashTimer:0, dashDirection:1
   };
 
+  const sidewalkY = GROUND - 72;
   const npcs = [
-    {id:1,name:"Blue",type:"walker",x:480,y:GROUND-45,w:30,h:45,speed:1.1,direction:1,minX:350,maxX:1150,stopped:false,color:"#2879d0",hair:"#34251e",dialogue:["Hey! Nice weather today, isn't it?","I usually take a walk around here.","Well, see you around!"],line:0},
-    {id:2,name:"Pink",type:"standing",x:920,y:GROUND-46,w:30,h:46,color:"#ec82b7",hair:"#553047",dialogue:["Oh, hello there!","It's peaceful here, don't you think?","I hope you have a nice day."],line:0},
+    {id:1,name:"Blue",type:"walker",x:480,y:sidewalkY,w:30,h:45,speed:1.1,direction:1,minX:350,maxX:1150,stopped:false,color:"#2879d0",hair:"#34251e",pattern:"plain",dialogue:["Hey! Nice weather today, isn't it?","I usually take a walk around here.","Well, see you around!"],line:0},
+    {id:2,name:"Pink",type:"standing",x:920,y:sidewalkY,w:30,h:46,color:"#ec82b7",hair:"#553047",pattern:"plain",dialogue:["Oh, hello there!","It's peaceful here, don't you think?","I hope you have a nice day."],line:0},
     {id:3,name:"Black Rider",type:"bike",x:-200,y:GROUND-28,speed:3,direction:1,color:"#202020",bike:"sport"},
-    {id:4,name:"Green Rider",type:"bike",x:WORLD+200,y:GROUND-28,speed:2.2,direction:-1,color:"#3c9c58",bike:"classic"}
+    {id:4,name:"Green Rider",type:"bike",x:WORLD+200,y:GROUND-28,speed:2.2,direction:-1,color:"#3c9c58",bike:"classic"},
+    {id:5,name:"Rafi",type:"walker",x:1250,y:sidewalkY,w:30,h:45,speed:0.85,direction:1,minX:1180,maxX:1650,stopped:false,color:"#e6a23c",hair:"#38251c",pattern:"stripes",dialogue:["I like taking the long way home.","The evening air feels nice.","See you later!"],line:0},
+    {id:6,name:"Mira",type:"standing",x:1780,y:sidewalkY,w:30,h:45,color:"#9b70c7",hair:"#29213b",pattern:"dots",dialogue:["I'm waiting for a friend.","They said they'd be here soon.","Have a good day!"],line:0},
+    {id:7,name:"Red Rider",type:"bike",x:-900,y:GROUND-28,speed:2.6,direction:1,color:"#bd3945",bike:"sport"},
+    {id:8,name:"Dimas",type:"walker",x:2250,y:sidewalkY,w:30,h:45,speed:1,direction:-1,minX:2050,maxX:2350,stopped:false,color:"#4b9a78",hair:"#27211c",pattern:"plaid",dialogue:["I walk here every afternoon.","It helps me clear my head.","Take care!"],line:0},
+    {id:9,name:"Sasa",type:"standing",x:2700,y:sidewalkY,w:30,h:45,color:"#e77b68",hair:"#57362d",pattern:"stripes",dialogue:["That shop has the best snacks.","Maybe I'll stop by later.","Bye!"],line:0},
+    {id:10,name:"Yellow Rider",type:"bike",x:WORLD+900,y:GROUND-28,speed:2.9,direction:-1,color:"#d5a52e",bike:"classic"},
+    {id:11,name:"Arman",type:"walker",x:3400,y:sidewalkY,w:30,h:45,speed:0.75,direction:1,minX:3300,maxX:3750,stopped:false,color:"#4e78b8",hair:"#30231d",pattern:"dots",dialogue:["The road gets busy around this time.","I prefer walking on the sidewalk.","See you around!"],line:0},
+    {id:12,name:"Naya",type:"standing",x:4050,y:sidewalkY,w:30,h:45,color:"#d66aa5",hair:"#3a2739",pattern:"plaid",dialogue:["I love the little flowers nearby.","They make this place feel warmer.","Have a lovely day!"],line:0},
+    {id:13,name:"Blue Rider",type:"bike",x:-1500,y:GROUND-28,speed:2.4,direction:1,color:"#3978c4",bike:"sport"},
+    {id:14,name:"Bima",type:"walker",x:4850,y:sidewalkY,w:30,h:45,speed:0.9,direction:-1,minX:4700,maxX:5050,stopped:false,color:"#8a9b45",hair:"#30271e",pattern:"stripes",dialogue:["Almost sunset. Time flies, huh?","I should head back soon.","Until next time!"],line:0},
+    {id:15,name:"Luna",type:"standing",x:5450,y:sidewalkY,w:30,h:45,color:"#e4e0d8",hair:"#6b526f",pattern:"plaid",dialogue:["Sometimes a quiet walk is enough.","I hope you find what you're looking for.","Goodbye for now."],line:0}
   ];
 
   const bg = new Image();
@@ -44,7 +56,7 @@
   function updateCamera(snap=false) {
     const vw=W/zoom, vh=H/zoom;
     const tx=player.x+player.w/2-vw*0.5;
-    const ty=player.y+player.h/2-vh*0.5;
+    const ty=player.y+player.h/2+player.depth-vh*0.5;
     const maxX=Math.max(0,WORLD-vw), maxY=Math.max(0,H-vh);
     const x=Math.min(tx,maxX);
     const y=Math.max(0,Math.min(ty,maxY));
@@ -57,9 +69,9 @@
     updateCamera(true);
   }
 
-  function dash(dir) {
+  function dash() {
     if(!started||paused||dialogue)return;
-    player.dashDirection=dir; player.dashTimer=10; player.facing=dir;
+    player.dashDirection=player.facing; player.dashTimer=10;
   }
   function punch() {
     if(!started||paused||dialogue)return;
@@ -76,11 +88,9 @@
 
   function talk(npc) {
     if(!started||paused||dialogue||npc.type==="bike")return;
-    if(npc.type==="walker")npc.stopped=true;
-    dialogue=npc; npc.line=0; clearKeys();
+    dialogue=npc; npc.line=0; clearKeys(); player.vx=0; player.dashTimer=0;
   }
   function closeDialogue() {
-    if(dialogue&&dialogue.type==="walker")dialogue.stopped=false;
     dialogue=null;
   }
   function nextDialogue() {
@@ -96,11 +106,21 @@
     btn.addEventListener("pointerdown",down);
     ["pointerup","pointercancel","lostpointercapture"].forEach(t=>btn.addEventListener(t,up));
   });
+  const joystick=document.getElementById("joystick");
+  const stick=document.getElementById("stick");
+  if(joystick&&stick){
+    let joyPointer=null;
+    const releaseJoy=()=>{joyPointer=null;stick.style.transform="translate(0,0)";setKey("left",false);setKey("right",false);setKey("up",false);setKey("down",false);};
+    joystick.addEventListener("pointerdown",e=>{if(!started||paused||dialogue)return;e.preventDefault();joyPointer=e.pointerId;joystick.setPointerCapture(e.pointerId);moveJoy(e);});
+    joystick.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer)moveJoy(e);});
+    joystick.addEventListener("pointerup",releaseJoy);joystick.addEventListener("pointercancel",releaseJoy);joystick.addEventListener("lostpointercapture",releaseJoy);
+    function moveJoy(e){const r=joystick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=(e.clientX-cx)/(r.width*.34),dy=(e.clientY-cy)/(r.height*.34);const mag=Math.hypot(dx,dy);if(mag>1){dx/=mag;dy/=mag;}stick.style.transform=`translate(${dx*25}px,${dy*25}px)`;setKey("left",dx<-.28);setKey("right",dx>.28);setKey("up",dy<-.28);setKey("down",dy>.28);}
+  }
+
   document.querySelectorAll("[data-action]").forEach(btn=>{
     btn.addEventListener("pointerdown",e=>{
       e.preventDefault();
-      if(btn.dataset.action==="dashBackward")dash(-1);
-      if(btn.dataset.action==="dashForward")dash(1);
+      if(btn.dataset.action==="dash")dash();
       if(btn.dataset.action==="punch")punch();
     });
   });
@@ -116,21 +136,22 @@
     if(!started||paused||dialogue)return;
     if(k==="arrowleft"||k==="a")setKey("left",true);
     if(k==="arrowright"||k==="d")setKey("right",true);
-    if(k==="arrowup"||k==="w"||k===" ")setKey("jump",true);
+    if(k==="arrowup"||k==="w")setKey("up",true);
     if(k==="arrowdown"||k==="s")setKey("down",true);
+    if(k===" ")setKey("jump",true);
     if(["arrowleft","arrowright","arrowup","arrowdown"," "].includes(k))e.preventDefault();
     if(k==="+"||k==="=")changeZoom(ZOOM_STEP);
     if(k==="-"||k==="_")changeZoom(-ZOOM_STEP);
     if(k==="j")punch();
-    if(k==="q")dash(-1);
-    if(k==="e")dash(1);
+    if(k==="q")dash();
   });
   document.addEventListener("keyup",e=>{
     const k=e.key.toLowerCase();
     if(k==="arrowleft"||k==="a")setKey("left",false);
     if(k==="arrowright"||k==="d")setKey("right",false);
-    if(k==="arrowup"||k==="w"||k===" ")setKey("jump",false);
+    if(k==="arrowup"||k==="w")setKey("up",false);
     if(k==="arrowdown"||k==="s")setKey("down",false);
+    if(k===" ")setKey("jump",false);
   });
   window.addEventListener("blur",clearKeys);
 
@@ -158,18 +179,26 @@
   canvas.addEventListener("touchend",e=>{if(e.touches.length<2)pinchStart=0;});
 
   function updateNPCs(){
-    const n=npcs[0];
-    if(!n.stopped){n.x+=n.speed*n.direction;if(n.x>=n.maxX){n.x=n.maxX;n.direction=-1;}if(n.x<=n.minX){n.x=n.minX;n.direction=1;}}
-    const a=npcs[2],b=npcs[3];
-    a.x+=a.speed*a.direction;if(a.x>WORLD+200)a.x=-200;
-    b.x+=b.speed*b.direction;if(b.x<-200)b.x=WORLD+200;
+    for(const n of npcs){
+      if(n.type==="walker"&&!n.stopped){
+        n.x+=n.speed*n.direction;
+        if(n.x>=n.maxX){n.x=n.maxX;n.direction=-1;}
+        if(n.x<=n.minX){n.x=n.minX;n.direction=1;}
+      }else if(n.type==="bike"){
+        n.x+=n.speed*n.direction;
+        if(n.direction>0&&n.x>WORLD+250)n.x=-250;
+        if(n.direction<0&&n.x<-250)n.x=WORLD+250;
+      }
+    }
   }
 
   function update(){
-    if(!started||paused||dialogue)return;
+    if(!started||paused)return;
+    updateNPCs();
+    if(dialogue){updateCamera();return;}
     player.vx=0;
     const was=player.crouching;
-    player.crouching=keys.down&&player.grounded;
+    player.crouching=false;
     if(player.grounded&&player.crouching&&!was){player.y+=player.standingH-player.crouchH;player.h=player.crouchH;}
     if(player.grounded&&!player.crouching&&was){player.y-=player.standingH-player.crouchH;player.h=player.standingH;}
     if(!player.crouching){
@@ -179,11 +208,14 @@
     if(player.dashTimer>0){player.vx=player.dashDirection*11;player.dashTimer--;}
     if(keys.jump&&player.grounded&&!player.crouching){player.vy=player.jumpPower;player.grounded=false;}
     player.x=Math.max(0,Math.min(WORLD-player.w,player.x+player.vx));
+    // Depth lane: up moves toward the sidewalk, down toward the foreground.
+    if(keys.up)player.depth=Math.max(-58,player.depth-2.8);
+    if(keys.down)player.depth=Math.min(38,player.depth+2.8);
     player.vy+=GRAVITY;player.y+=player.vy;
     if(player.y+player.h>=GROUND&&player.vy>=0){player.y=GROUND-player.h;player.vy=0;player.grounded=true;}
     else player.grounded=false;
     if(player.punchTimer>0)player.punchTimer--;else player.punching=false;
-    updateNPCs();updateCamera();
+    updateCamera();
   }
 
   function roundedRect(x,y,w,h,r,color){
@@ -198,6 +230,11 @@
     g.fillStyle="#25252a";g.fillRect(-9,29,7,16);g.fillRect(2,29,7,16);
     g.fillStyle="#222";g.fillRect(-11,42,10,4);g.fillRect(1,42,10,4);
     g.fillStyle=n.color;g.fillRect(-11,10,22,21);g.fillRect(-15,13,5,16);g.fillRect(10,13,5,16);
+    g.save();g.beginPath();g.rect(-11,10,22,21);g.clip();
+    if(n.pattern==="stripes"){g.strokeStyle="rgba(255,255,255,.58)";g.lineWidth=3;for(let yy=13;yy<33;yy+=7){g.beginPath();g.moveTo(-12,yy);g.lineTo(12,yy);g.stroke();}}
+    else if(n.pattern==="dots"){g.fillStyle="rgba(255,255,255,.75)";for(let yy=14;yy<31;yy+=8)for(let xx=-7;xx<9;xx+=8){g.beginPath();g.arc(xx,yy,1.7,0,Math.PI*2);g.fill();}}
+    else if(n.pattern==="plaid"){g.strokeStyle="rgba(245,235,210,.55)";g.lineWidth=2;for(let xx=-9;xx<12;xx+=7){g.beginPath();g.moveTo(xx,10);g.lineTo(xx,31);g.stroke();}for(let yy=13;yy<32;yy+=7){g.beginPath();g.moveTo(-11,yy);g.lineTo(11,yy);g.stroke();}}
+    g.restore();
     g.fillStyle="#efc4a4";g.fillRect(-9,-7,18,19);
     g.fillStyle=n.hair;
     if(n.id===2){g.fillRect(-11,-10,22,8);g.fillRect(-12,-4,5,19);g.fillRect(7,-4,5,19);}
@@ -230,7 +267,8 @@
     }
   }
   function drawPlayer(){
-    g.save();g.translate(player.x+player.w/2,player.y);g.scale(player.facing,1);
+    const depthScale=1+player.depth*0.0018;
+    g.save();g.translate(player.x+player.w/2,player.y+player.depth);g.scale(player.facing*depthScale,depthScale);
     const h=player.h;
     g.fillStyle="rgba(0,0,0,.22)";g.beginPath();g.ellipse(0,player.grounded?h+3:h+12,19,5,0,0,Math.PI*2);g.fill();
     g.fillStyle="#263238";g.fillRect(-player.w/2,0,player.w,h);
@@ -268,7 +306,9 @@
   function draw(){
     g.clearRect(0,0,W,H);g.save();
     g.scale(zoom,zoom);g.translate(-cameraX,-cameraY);
-    drawBackground();npcs.forEach(n=>n.type==="bike"?drawBike(n):drawPerson(n));drawPlayer();g.restore();
+    drawBackground();
+    const actors=[...npcs.map(n=>({y:n.y+(n.h||28),draw:()=>n.type==="bike"?drawBike(n):drawPerson(n)})),{y:player.y+player.depth+player.h,draw:drawPlayer}].sort((a,b)=>a.y-b.y);
+    actors.forEach(a=>a.draw());g.restore();
     if(started){roundedRect(W-54,12,42,38,8,"rgba(0,0,0,.72)");g.fillStyle="#fff";g.fillRect(W-40,22,5,18);g.fillRect(W-28,22,5,18);}
     drawDialogue();if(paused)drawPauseMenu();if(confirmRestart)drawRestartConfirm();
   }
@@ -292,16 +332,18 @@
     for(const n of npcs){
       if(n.type==="bike")continue;
       if(wx>=n.x-22&&wx<=n.x+22&&wy>=n.y-14&&wy<=n.y+n.h+5){
-        if(Math.abs(player.x+player.w/2-n.x)<=150)talk(n);
+        if(Math.abs(player.x+player.w/2-n.x)<=150 && Math.abs((player.y+player.h+player.depth)-(n.y+n.h))<=75)talk(n);
         return;
       }
     }
   });
 
   function resetGame(){
-    Object.assign(player,{x:80,y:GROUND-player.standingH,w:34,h:player.standingH,vx:0,vy:0,grounded:true,facing:1,crouching:false,punching:false,punchTimer:0,dashTimer:0,dashDirection:1});
-    Object.assign(npcs[0],{x:480,direction:1,stopped:false,line:0});
-    npcs[1].x=920;npcs[1].line=0;npcs[2].x=-200;npcs[3].x=WORLD+200;
+    Object.assign(player,{x:80,y:GROUND-player.standingH,w:34,h:player.standingH,vx:0,vy:0,grounded:true,facing:1,crouching:false,depth:0,punching:false,punchTimer:0,dashTimer:0,dashDirection:1});
+    npcs.forEach(n=>{if(n.type==="walker")n.stopped=false;if(n.dialogue)n.line=0;});
+    npcs[0].x=480;npcs[0].direction=1;npcs[1].x=920;
+    npcs[2].x=-200;npcs[3].x=WORLD+200;npcs[6].x=-900;npcs[9].x=WORLD+900;npcs[12].x=-1500;
+    for(const n of npcs)if(n.type!=="bike")n.y=sidewalkY;
     cameraX=0;cameraY=0;zoom=1;clearKeys();updateCamera(true);
   }
   function frame(){update();draw();raf=requestAnimationFrame(frame);}
