@@ -1,5 +1,5 @@
 
-const CACHE = "amoon-orchid-v2";
+const CACHE = "amoon-orchid-v3";
 
 const CORE_FILES = [
   "./",
@@ -10,30 +10,10 @@ const CORE_FILES = [
   "./icons/icon-512.png"
 ];
 
-const OPTIONAL_FILES = [
-  "./assets/backgrounds/level1_school_morning_map.png"
-];
-
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-
     await cache.addAll(CORE_FILES);
-
-    // Background bersifat opsional agar instalasi
-    // tetap berhasil jika gambarnya belum tersedia.
-    for (const file of OPTIONAL_FILES) {
-      try {
-        const response = await fetch(file);
-
-        if (response.ok) {
-          await cache.put(file, response);
-        }
-      } catch (error) {
-        console.log("Background belum tersedia:", file);
-      }
-    }
-
     await self.skipWaiting();
   })());
 });
@@ -55,6 +35,36 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
 
+  const url = new URL(event.request.url);
+
+  // Selalu cek versi terbaru game.js dari server
+  if (url.pathname.endsWith("/game.js")) {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(event.request, {
+          cache: "no-store"
+        });
+
+        if (response.ok) {
+          const cache = await caches.open(CACHE);
+          await cache.put(event.request, response.clone());
+        }
+
+        return response;
+      } catch (error) {
+        const cached = await caches.match(event.request);
+
+        return cached || new Response(
+          "game.js tidak tersedia",
+          { status: 503 }
+        );
+      }
+    })());
+
+    return;
+  }
+
+  // File lainnya menggunakan cache terlebih dahulu
   event.respondWith((async () => {
     const cached = await caches.match(event.request);
 
@@ -65,13 +75,13 @@ self.addEventListener("fetch", event => {
 
       if (response.ok) {
         const cache = await caches.open(CACHE);
-        cache.put(event.request, response.clone());
+        await cache.put(event.request, response.clone());
       }
 
       return response;
     } catch (error) {
       if (event.request.mode === "navigate") {
-        return caches.match("./index.html");
+        return await caches.match("./index.html");
       }
 
       return new Response("File tidak tersedia", {
