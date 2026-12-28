@@ -1,4 +1,3 @@
-JavaScript
 
 (()=>{
   const c=document.querySelector('#game');
