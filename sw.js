@@ -1,5 +1,5 @@
 
-const CACHE = "amoon-orchid-v8";
+const CACHE = "amoon-orchid-v9";
 
 const CORE_FILES = [
   "./",
@@ -7,7 +7,8 @@ const CORE_FILES = [
   "./game.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./assets/backgrounds/background_baru.png"
 ];
 
 self.addEventListener("install", event => {
