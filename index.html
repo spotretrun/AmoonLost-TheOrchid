@@ -400,7 +400,27 @@ button:active {
 
 </main>
 
-<script src="game.js"></script>
+
+<script>
+window.addEventListener("error", function(e) {
+  alert(
+    "JAVASCRIPT ERROR:\n" +
+    e.message +
+    "\nFile: " + e.filename +
+    "\nBaris: " + e.lineno
+  );
+});
+
+window.addEventListener("unhandledrejection", function(e) {
+  alert("PROMISE ERROR: " + e.reason);
+});
+</script>
+
+<script
+  src="./game.js"
+  onerror="alert('GAME.JS GAGAL DIMUAT')">
+</script>
+  
 
 <script>
 const menuScreen = document.querySelector("#menuScreen");
