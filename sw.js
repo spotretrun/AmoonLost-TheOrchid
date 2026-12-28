@@ -1,5 +1,5 @@
 
-const CACHE = "amoon-orchid-v3";
+const CACHE = "amoon-orchid-v4";
 
 const CORE_FILES = [
   "./",
@@ -37,8 +37,8 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(event.request.url);
 
-  // Selalu cek versi terbaru game.js dari server
-  if (url.pathname.endsWith("/game.js")) {
+  if (url.pathname.endsWith("/game.js") ||
+      url.pathname.endsWith("/index.html")) {
     event.respondWith((async () => {
       try {
         const response = await fetch(event.request, {
@@ -52,41 +52,23 @@ self.addEventListener("fetch", event => {
 
         return response;
       } catch (error) {
-        const cached = await caches.match(event.request);
-
-        return cached || new Response(
-          "game.js tidak tersedia",
-          { status: 503 }
-        );
+        return await caches.match(event.request) ||
+          new Response("File tidak tersedia", {status:503});
       }
     })());
 
     return;
   }
 
-  // File lainnya menggunakan cache terlebih dahulu
   event.respondWith((async () => {
     const cached = await caches.match(event.request);
 
     if (cached) return cached;
 
     try {
-      const response = await fetch(event.request);
-
-      if (response.ok) {
-        const cache = await caches.open(CACHE);
-        await cache.put(event.request, response.clone());
-      }
-
-      return response;
+      return await fetch(event.request);
     } catch (error) {
-      if (event.request.mode === "navigate") {
-        return await caches.match("./index.html");
-      }
-
-      return new Response("File tidak tersedia", {
-        status: 503
-      });
+      return new Response("File tidak tersedia", {status:503});
     }
   })());
 });
