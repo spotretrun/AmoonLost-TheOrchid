@@ -1470,4 +1470,166 @@
     const sx = (e.clientX - rect.left) * W / rect.width;
     const sy = (e.clientY - rect.top) * H / rect.height;
 
-    if (!gameSta
+    if (!gameStarted) return;
+
+    // RESTART CONFIRMATION
+    if (confirmRestart) {
+      if (
+        sx >= 235 && sx <= 375 &&
+        sy >= 240 && sy <= 288
+      ) {
+        confirmRestartGame();
+      } else if (
+        sx >= 425 && sx <= 565 && 
+        sy >= 240 && sy <= 288
+      ) {
+        confirmRestart = false;
+      }
+      return;
+    }
+
+    // PAUSE MENU
+    if (paused) {
+      if (
+        sx >= 300 && sx <= 500 &&
+        sy >= 180 && sy <= 228
+      ) {
+        togglePause();
+      } else if (
+        sx >= 300 && sx <= 500 &&
+        sy >= 245 && sy <= 293
+      ) {
+        askRestart();
+      }
+      return;
+    }
+
+    // DIALOGUE
+    if (dialogueNPC) {
+      nextDialogue();
+      return;
+    }
+
+    // PAUSE BUTTON
+    if (
+      sx >= W - 62 && sx <= W &&
+      sy >= 5 && sy <= 58
+    ) {
+      togglePause();
+      return;
+    }
+
+    // SCREEN TO WORLD COORDINATES
+const worldX =
+      (sx - W / 2) / zoom + W / 2 + cam;
+
+    const worldY =
+      (sy - H / 2) / zoom + H / 2 + camY;
+
+    // NPC TAP
+    for (const npc of npcs) {
+      if (npc.type === "bike") continue;
+
+      const left = npc.x - 22;
+      const right = npc.x + 22;
+      const top = npc.y - 14;
+      const bottom = npc.y + npc.h + 5;
+
+      if (
+        worldX >= left &&
+        worldX <= right &&
+        worldY >= top &&
+        worldY <= bottom
+      ) {
+        const distance = Math.abs(
+          (player.x + player.w / 2) - npc.x
+        );
+
+        if (distance <= 150) {
+          talkToNPC(npc);
+        }
+
+        return;
+      }
+    }
+  });
+
+  // RESET GAME
+  function resetGame() {
+    player.x = 80;
+    player.y = groundY - player.standingH;
+    player.w = 34;
+    player.h = player.standingH;
+
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = true;
+    player.facing = 1;
+    player.crouching = false;
+    player.punching = false;
+    player.punchTimer = 0;
+    player.dashTimer = 0;
+    player.dashDirection = 1;
+
+    npcs[0].x = 480;
+    npcs[0].direction = 1;
+    npcs[0].stopped = false;
+    npcs[0].line = 0;
+
+    npcs[1].x = 920;
+    npcs[1].line = 0;
+
+    npcs[2].x = -200;
+    npcs[3].x = worldWidth + 200;
+
+    cam = 0;
+    camY = 0;
+    zoom = 1;
+
+    clearKeys();
+    updateCamera(true);
+  }
+
+  // GAME LOOP
+  function frame() {
+    update();
+    draw();
+
+    rafId = requestAnimationFrame(frame);
+  }
+
+  // START GAME
+  window.startGame = function () {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+    }
+
+    resetGame();
+
+    gameStarted = true;
+    paused = false;
+    confirmRestart = false;
+    dialogueNPC = null;
+
+    draw();
+    rafId = requestAnimationFrame(frame);
+  };
+
+  window.pauseGame = togglePause;
+  window.restartGame = askRestart;
+
+  // OLD RESTART BUTTON SUPPORT
+  const againButton = document.querySelector("#again");
+
+  if (againButton) {
+    againButton.addEventListener("click", e => {
+      e.preventDefault();
+      askRestart();
+    });
+  }
+
+  // INITIAL FRAME
+resetGame();
+  draw();
+
+})();
