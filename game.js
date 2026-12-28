@@ -4,7 +4,6 @@
   const g=c.getContext('2d');
   const W=800,H=450;
 
-  const scoreEl=document.querySelector('#score');
   const lifeEl=document.querySelector('#lives');
   const overlay=document.querySelector('#overlay');
 
@@ -14,15 +13,18 @@
 
   const keys={left:false,right:false,jump:false};
 
-  let p,cam,score,lives,flowers,enemies,frame,done,prevJump,last=0;
+  let p,cam,lives,enemies,frame,done,prevJump,last=0;
 
-  // PLATFORM
+  // PLATFORM LEVEL 1
+  // Permukaan aspal dengan sisi tanah/batu.
   const plats=[
     {x:0,y:385,w:440,h:90},
     {x:500,y:385,w:350,h:90},
     {x:920,y:385,w:330,h:90},
     {x:1320,y:385,w:430,h:90},
     {x:1850,y:385,w:400,h:90},
+
+    // Pijakan tambahan
     {x:250,y:290,w:130,h:18},
     {x:630,y:300,w:140,h:18},
     {x:1020,y:280,w:150,h:18},
@@ -32,21 +34,15 @@
 
   function reset(){
     p={
-      x:60,y:310,vx:0,vy:0,
+      x:60,y:346,vx:0,vy:0,
       w:27,h:39,ground:false,inv:0
     };
 
     cam=0;
-    score=0;
     lives=3;
     frame=0;
     done=false;
     prevJump=false;
-
-    flowers=[
-      [180,345],[290,250],[550,345],[690,260],
-      [1060,240],[1170,345],[1500,250],[2020,250]
-    ].map(([x,y])=>({x,y,taken:false}));
 
     enemies=[
       {x:350,min:320,max:410,v:1.1},
@@ -55,7 +51,6 @@
       {x:2070,min:1930,max:2170,v:1.3}
     ].map(e=>({...e,y:350}));
 
-    scoreEl.textContent=0;
     lifeEl.textContent=3;
     overlay.style.display='none';
   }
@@ -67,17 +62,13 @@
       a.y+a.h>b.y;
   }
 
-  function end(win){
+  function end(){
     done=true;
     overlay.style.display='block';
 
-    document.querySelector('#result').textContent=
-      win?'🌸 GARDEN RESTORED!':'GAME OVER';
-
+    document.querySelector('#result').textContent='GAME OVER';
     document.querySelector('#resultText').textContent=
-      win
-      ?'Kamu mengumpulkan semua 8 anggrek. Petualangan baru saja dimulai.'
-      :'Taman masih menunggumu. Coba lagi!';
+      'Coba lagi dan lanjutkan petualanganmu!';
   }
 
   function hurt(){
@@ -87,15 +78,19 @@
     lifeEl.textContent=lives;
 
     if(lives<=0){
-      end(false);
+      end();
       return;
     }
 
     p.x=Math.max(35,cam+40);
-    p.y=280;
+    p.y=groundY()-39;
     p.vx=0;
     p.vy=0;
     p.inv=100;
+  }
+
+  function groundY(){
+    return 385;
   }
 
   function update(){
@@ -117,10 +112,11 @@
     p.vy=Math.min(p.vy+.48,12);
     p.x=Math.max(0,p.x+p.vx);
 
-    let old=p.y;
+    const old=p.y;
     p.y+=p.vy;
     p.ground=false;
 
+    // COLLISION PLATFORM
     for(const a of plats){
       if(
         p.x+p.w>a.x &&
@@ -135,18 +131,7 @@
       }
     }
 
-    for(const f of flowers){
-      if(
-        !f.taken &&
-        Math.abs(p.x+p.w/2-f.x)<24 &&
-        Math.abs(p.y+p.h/2-f.y)<28
-      ){
-        f.taken=true;
-        score++;
-        scoreEl.textContent=score;
-      }
-    }
-
+    // MUSUH
     for(const e of enemies){
       e.x+=e.v;
 
@@ -157,14 +142,50 @@
 
     if(p.y>H+80)hurt();
 
-    if(score===8)end(true);
-
     cam=Math.max(0,Math.min(1450,p.x-250));
   }
 
-  function draw(){
+  // GAMBAR PIJAKAN ASPAL
+  function drawPlatform(a){
+    // Sisi tanah/batu
+    g.fillStyle='#393c48';
+    g.fillRect(a.x,a.y+5,a.w,a.h-5);
 
-    // BACKGROUND SEKOLAH PAGI
+    // Permukaan aspal
+    g.fillStyle='#777b83';
+    g.fillRect(a.x,a.y,a.w,7);
+
+    // Lapisan permukaan
+    g.fillStyle='#555b65';
+    g.fillRect(a.x,a.y+7,a.w,5);
+
+    // Kerikil kecil
+    for(let x=a.x+8;x<a.x+a.w-5;x+=23){
+      g.fillStyle='#a5a5a0';
+      g.fillRect(x,a.y+2,2,2);
+
+      g.fillStyle='#353944';
+      g.fillRect(x+9,a.y+13,3,2);
+    }
+
+    // Tekstur sisi tanah
+    for(let x=a.x+12;x<a.x+a.w-8;x+=38){
+      g.fillStyle='#494b56';
+      g.fillRect(x,a.y+25,9,3);
+    }
+
+    // Retakan kecil
+    g.strokeStyle='#343945';
+    g.lineWidth=1;
+    g.beginPath();
+    g.moveTo(a.x+35,a.y+2);
+    g.lineTo(a.x+39,a.y+5);
+    g.lineTo(a.x+43,a.y+2);
+    g.stroke();
+  }
+
+  function draw(){
+    // BACKGROUND
     if(bg.complete&&bg.naturalWidth>0){
       g.drawImage(bg,0,0,W,H);
     }else{
@@ -180,47 +201,7 @@
 
     // PLATFORM
     for(const a of plats){
-      g.fillStyle='#354b49';
-      g.fillRect(a.x,a.y,a.w,a.h);
-
-      g.fillStyle='#77926c';
-      g.fillRect(a.x,a.y,a.w,8);
-
-      g.fillStyle='#293a39';
-
-      for(let x=a.x+12;x<a.x+a.w;x+=36){
-        g.fillRect(x,a.y+22,12,7);
-      }
-    }
-
-    // BUNGA ANGGREK
-    for(const f of flowers){
-      if(!f.taken){
-        g.save();
-
-        g.translate(
-          f.x,
-          f.y+Math.sin(frame*.08+f.x)*3
-        );
-
-        g.fillStyle='#e6a9d9';
-
-        for(let i=0;i<5;i++){
-          g.save();
-          g.rotate(i*Math.PI*2/5);
-          g.beginPath();
-          g.ellipse(0,-9,5,9,0,0,7);
-          g.fill();
-          g.restore();
-        }
-
-        g.fillStyle='#f5e9a5';
-        g.beginPath();
-        g.arc(0,0,4,0,7);
-        g.fill();
-
-        g.restore();
-      }
+      drawPlatform(a);
     }
 
     // MUSUH
