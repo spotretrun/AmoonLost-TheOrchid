@@ -1,4 +1,4 @@
-const CACHE = "amoon-orchid-v5";
+const CACHE = "amoon-orchid-v6";
 
 const CORE_FILES = [
   "./",
@@ -8,7 +8,19 @@ const CORE_FILES = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./assets/character/crouch/crouch_right.png",
-  "./assets/character/crouch/crouch_left.png"
+  "./assets/character/crouch/crouch_left.png",
+  "./assets/character/jump/right/jump_01.png",
+  "./assets/character/jump/right/jump_02.png",
+  "./assets/character/jump/right/jump_03.png",
+  "./assets/character/jump/right/jump_04.png",
+  "./assets/character/jump/right/jump_05.png",
+  "./assets/character/jump/right/jump_06.png",
+  "./assets/character/jump/left/jump_01.png",
+  "./assets/character/jump/left/jump_02.png",
+  "./assets/character/jump/left/jump_03.png",
+  "./assets/character/jump/left/jump_04.png",
+  "./assets/character/jump/left/jump_05.png",
+  "./assets/character/jump/left/jump_06.png"
 ];
 
 self.addEventListener("install", event => {
@@ -36,7 +48,7 @@ self.addEventListener("fetch", event => {
   if (url.pathname.endsWith("/game.js") || url.pathname.endsWith("/index.html")) {
     event.respondWith((async () => {
       try {
-        const response = await fetch(event.request, {cache: "no-store"});
+        const response = await fetch(event.request, { cache: "no-store" });
         if (response.ok) {
           const cache = await caches.open(CACHE);
           await cache.put(event.request, response.clone());
@@ -44,7 +56,7 @@ self.addEventListener("fetch", event => {
         return response;
       } catch (error) {
         return await caches.match(event.request) ||
-          new Response("File tidak tersedia", {status: 503});
+          new Response("File tidak tersedia", { status: 503 });
       }
     })());
     return;
@@ -56,7 +68,7 @@ self.addEventListener("fetch", event => {
     try {
       return await fetch(event.request);
     } catch (error) {
-      return new Response("File tidak tersedia", {status: 503});
+      return new Response("File tidak tersedia", { status: 503 });
     }
   })());
 });
