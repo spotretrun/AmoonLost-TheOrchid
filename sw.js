@@ -1,8 +1,9 @@
-const CACHE = "amoon-orchid-v14";
+const CACHE = "amoon-orchid-v15";
 const CORE_FILES = [
   "./",
   "./index.html",
   "./game.js",
+  "./v13.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -41,7 +42,8 @@ self.addEventListener("fetch", event => {
 
   if (url.pathname.endsWith("/game.js") ||
       url.pathname.endsWith("/index.html") ||
-      url.pathname.endsWith("/sw.js")) {
+      url.pathname.endsWith("/sw.js") ||
+      url.pathname.endsWith("/v13.js")) {
     event.respondWith((async () => {
       try {
         const response = await fetch(event.request, {cache:"no-store"});
