@@ -24,7 +24,7 @@
   const player = {
     x:80, y:GROUND-48, w:34, h:48, standingH:48, crouchH:27,
     vx:0, vy:0, speed:4, jumpPower:-12, grounded:true, facing:1,
-    crouching:false, depth:0, punching:false, punchTimer:0, dashTimer:0, dashDirection:1
+    crouching:false, depth:0, punching:false, punchTimer:0, dashTimer:0, dashDirection:1, walkPhase:0
   };
 
   const sidewalkY = GROUND - 72;
@@ -145,7 +145,7 @@
     if(k==="j")punch();
     if(k==="q")dash();
   });
-  document.addEventListener("keyup",e=>{
+    document.addEventListener("keyup",e=>{
     const k=e.key.toLowerCase();
     if(k==="arrowleft"||k==="a")setKey("left",false);
     if(k==="arrowright"||k==="d")setKey("right",false);
@@ -182,10 +182,15 @@
     for(const n of npcs){
       if(n.type==="walker"&&!n.stopped){
         n.x+=n.speed*n.direction;
+        n.walkPhase=(n.walkPhase||0)+Math.max(.055,n.speed*.075);
         if(n.x>=n.maxX){n.x=n.maxX;n.direction=-1;}
         if(n.x<=n.minX){n.x=n.minX;n.direction=1;}
       }else if(n.type==="bike"){
         n.x+=n.speed*n.direction;
+      }else if(n.type==="standing"){
+        n.idlePhase=(n.idlePhase||0)+.035;
+      }
+      if(n.type==="bike"){
         if(n.direction>0&&n.x>WORLD+250)n.x=-250;
         if(n.direction<0&&n.x<-250)n.x=WORLD+250;
       }
@@ -214,6 +219,9 @@
     player.vy+=GRAVITY;player.y+=player.vy;
     if(player.y+player.h>=GROUND&&player.vy>=0){player.y=GROUND-player.h;player.vy=0;player.grounded=true;}
     else player.grounded=false;
+    if(Math.abs(player.vx)>0.2 && player.grounded){
+      player.walkPhase=(player.walkPhase||0)+Math.min(.22,Math.abs(player.vx)*.045);
+    }
     if(player.punchTimer>0)player.punchTimer--;else player.punching=false;
     updateCamera();
   }
@@ -225,21 +233,58 @@
     g.lineTo(x+r,y+h);g.quadraticCurveTo(x,y+h,x,y+h-r);
     g.lineTo(x,y+r);g.quadraticCurveTo(x,y,x+r,y);g.closePath();g.fill();
   }
+  // Full-body humanoid renderer: articulated arms, neck, head and animated legs.
   function drawPerson(n){
-    g.save();g.translate(n.x,n.y);g.scale(n.direction||1,1);
-    g.fillStyle="#25252a";g.fillRect(-9,29,7,16);g.fillRect(2,29,7,16);
-    g.fillStyle="#222";g.fillRect(-11,42,10,4);g.fillRect(1,42,10,4);
-    g.fillStyle=n.color;g.fillRect(-11,10,22,21);g.fillRect(-15,13,5,16);g.fillRect(10,13,5,16);
-    g.save();g.beginPath();g.rect(-11,10,22,21);g.clip();
-    if(n.pattern==="stripes"){g.strokeStyle="rgba(255,255,255,.58)";g.lineWidth=3;for(let yy=13;yy<33;yy+=7){g.beginPath();g.moveTo(-12,yy);g.lineTo(12,yy);g.stroke();}}
-    else if(n.pattern==="dots"){g.fillStyle="rgba(255,255,255,.75)";for(let yy=14;yy<31;yy+=8)for(let xx=-7;xx<9;xx+=8){g.beginPath();g.arc(xx,yy,1.7,0,Math.PI*2);g.fill();}}
-    else if(n.pattern==="plaid"){g.strokeStyle="rgba(245,235,210,.55)";g.lineWidth=2;for(let xx=-9;xx<12;xx+=7){g.beginPath();g.moveTo(xx,10);g.lineTo(xx,31);g.stroke();}for(let yy=13;yy<32;yy+=7){g.beginPath();g.moveTo(-11,yy);g.lineTo(11,yy);g.stroke();}}
+    const phase=n.walkPhase||0;
+    const walking=n.type==="walker"&&!n.stopped;
+    const swing=walking?Math.sin(phase)*.62:Math.sin((n.idlePhase||0))*.045;
+    const bob=walking?Math.abs(Math.sin(phase*2))*1.4:Math.sin((n.idlePhase||0)*1.5)*.45;
+    const skin="#efc4a4";
+    g.save();
+    g.translate(n.x,n.y+bob);
+    g.scale(n.direction||1,1);
+
+    // Legs and shoes move in opposition for a readable walk cycle.
+    const legA=walking?Math.sin(phase)*.58:0;
+    const legB=walking?-Math.sin(phase)*.58:0;
+    g.lineCap="round";
+    g.strokeStyle="#25252a";g.lineWidth=7;
+    g.save();g.translate(-5,29);g.rotate(legA);g.beginPath();g.moveTo(0,0);g.lineTo(0,13);g.stroke();
+    g.fillStyle="#202126";g.beginPath();g.ellipse(1,14,7,3.2,0,0,Math.PI*2);g.fill();g.restore();
+    g.save();g.translate(5,29);g.rotate(legB);g.beginPath();g.moveTo(0,0);g.lineTo(0,13);g.stroke();
+    g.fillStyle="#202126";g.beginPath();g.ellipse(1,14,7,3.2,0,0,Math.PI*2);g.fill();g.restore();
+
+    // Arms pivot from the shoulders and counter-swing with the legs.
+    g.strokeStyle=skin;g.lineWidth=5.5;
+    g.save();g.translate(-12,13);g.rotate(walking?-swing*.82:-.08);g.beginPath();g.moveTo(0,0);g.lineTo(-1,13);g.stroke();g.restore();
+    g.save();g.translate(12,13);g.rotate(walking?swing*.82:.08);g.beginPath();g.moveTo(0,0);g.lineTo(1,13);g.stroke();g.restore();
+
+    // Torso with clothing pattern.
+    g.fillStyle=n.color;roundedRect(-11,9,22,23,4,n.color);
+    g.save();g.beginPath();g.rect(-11,9,22,23);g.clip();
+    if(n.pattern==="stripes"){
+      g.strokeStyle="rgba(255,255,255,.58)";g.lineWidth=3;
+      for(let yy=12;yy<34;yy+=7){g.beginPath();g.moveTo(-12,yy);g.lineTo(12,yy);g.stroke();}
+    }else if(n.pattern==="dots"){
+      g.fillStyle="rgba(255,255,255,.75)";
+      for(let yy=14;yy<31;yy+=8)for(let xx=-7;xx<9;xx+=8){g.beginPath();g.arc(xx,yy,1.5,0,Math.PI*2);g.fill();}
+    }else if(n.pattern==="plaid"){
+      g.strokeStyle="rgba(245,235,210,.55)";g.lineWidth=1.5;
+      for(let xx=-9;xx<12;xx+=7){g.beginPath();g.moveTo(xx,9);g.lineTo(xx,32);g.stroke();}
+      for(let yy=13;yy<32;yy+=7){g.beginPath();g.moveTo(-11,yy);g.lineTo(11,yy);g.stroke();}
+    }
     g.restore();
-    g.fillStyle="#efc4a4";g.fillRect(-9,-7,18,19);
-    g.fillStyle=n.hair;
-    if(n.gender==="female"){g.fillRect(-11,-10,22,8);g.fillRect(-12,-4,5,19);g.fillRect(7,-4,5,19);}
-    else{g.fillRect(-10,-10,20,7);g.fillRect(-10,-5,4,6);}
-    g.fillStyle="#242424";g.fillRect(3,0,2,2);g.restore();
+
+    // Neck, head, ears and hair are separate shapes for clearer anatomy.
+    g.fillStyle=skin;g.fillRect(-4,4,8,8);
+    g.fillStyle=skin;g.beginPath();g.ellipse(0,-1,10,12,0,0,Math.PI*2);g.fill();
+    g.fillStyle=n.hair||"#34251e";
+    g.beginPath();g.arc(0,-5,10,Math.PI,Math.PI*2);g.fill();
+    g.fillRect(-10,-5,3,10);
+    if(n.gender==="female")g.fillRect(7,-5,4,17);
+    else g.fillRect(7,-5,3,5);
+    g.fillStyle="#242424";g.beginPath();g.arc(4,-1,1.25,0,Math.PI*2);g.fill();
+    g.restore();
   }
   function drawBike(n){
     g.save();g.translate(n.x,n.y);g.scale(n.direction,1);
@@ -253,7 +298,8 @@
     g.beginPath();g.arc(6,-27,8,Math.PI,0);g.fill();g.fillRect(6,-28,9,4);
     g.strokeStyle="#333";g.lineWidth=3;g.beginPath();g.moveTo(16,6);g.lineTo(25,0);g.stroke();g.restore();
   }
-  function drawBackground(){
+
+    function drawBackground(){
     g.fillStyle="#87ceeb";g.fillRect(0,0,WORLD,H);
     if(bg.complete&&bg.naturalWidth>0){
       const scale=H/bg.naturalHeight,tw=bg.naturalWidth*scale;
@@ -268,15 +314,36 @@
   }
   function drawPlayer(){
     const depthScale=1+player.depth*0.0018;
-    g.save();g.translate(player.x+player.w/2,player.y+player.depth);g.scale(player.facing*depthScale,depthScale);
-    const h=player.h;
-    g.fillStyle="rgba(0,0,0,.22)";g.beginPath();g.ellipse(0,player.grounded?h+3:h+12,19,5,0,0,Math.PI*2);g.fill();
-    g.fillStyle="#263238";g.fillRect(-player.w/2,0,player.w,h);
-    g.fillStyle="#f0c5a0";g.fillRect(-12,-14,24,18);
-    g.fillStyle="#30251f";g.fillRect(-13,-16,26,8);
-    g.fillStyle="#222";g.fillRect(8,-7,3,3);
-    g.fillStyle="#a66a9c";g.fillRect(0,5,17,5);
-    if(player.punching){g.fillStyle="#f0c5a0";g.fillRect(15,12,22,8);}
+    const moving=Math.abs(player.vx)>0.2&&player.grounded;
+    const phase=player.walkPhase||0;
+    const swing=moving?Math.sin(phase)*.62:0;
+    g.save();
+    g.translate(player.x+player.w/2,player.y+player.depth);
+    g.scale(player.facing*depthScale,depthScale);
+
+    // Ground shadow.
+    g.fillStyle="rgba(0,0,0,.22)";g.beginPath();
+    g.ellipse(0,player.grounded?player.h+3:player.h+12,19,5,0,0,Math.PI*2);g.fill();
+
+    // Animated legs and shoes.
+    g.strokeStyle="#263238";g.lineWidth=8;g.lineCap="round";
+    g.save();g.translate(-7,player.h-17);g.rotate(swing);g.beginPath();g.moveTo(0,0);g.lineTo(0,14);g.stroke();
+    g.fillStyle="#17191d";g.beginPath();g.ellipse(1,15,8,3.5,0,0,Math.PI*2);g.fill();g.restore();
+    g.save();g.translate(7,player.h-17);g.rotate(-swing);g.beginPath();g.moveTo(0,0);g.lineTo(0,14);g.stroke();
+    g.fillStyle="#17191d";g.beginPath();g.ellipse(1,15,8,3.5,0,0,Math.PI*2);g.fill();g.restore();
+
+    // Torso and swinging arms.
+    g.fillStyle="#263238";roundedRect(-13,4,26,player.h-17,5,"#263238");
+    g.strokeStyle="#f0c5a0";g.lineWidth=6;
+    g.save();g.translate(-12,10);g.rotate(-swing*.82);g.beginPath();g.moveTo(0,0);g.lineTo(-1,14);g.stroke();g.restore();
+    g.save();g.translate(12,10);g.rotate(swing*.82);g.beginPath();g.moveTo(0,0);g.lineTo(1,14);g.stroke();g.restore();
+    if(player.punching){g.strokeStyle="#f0c5a0";g.lineWidth=6;g.beginPath();g.moveTo(12,12);g.lineTo(34,14);g.stroke();}
+
+    // Neck and head.
+    g.fillStyle="#f0c5a0";g.fillRect(-4,-3,8,10);
+    g.beginPath();g.ellipse(0,-13,12,13,0,0,Math.PI*2);g.fill();
+    g.fillStyle="#30251f";g.beginPath();g.arc(0,-17,12,Math.PI,Math.PI*2);g.fill();
+    g.fillRect(-12,-17,4,8);g.fillStyle="#222";g.beginPath();g.arc(5,-13,1.5,0,Math.PI*2);g.fill();
     g.restore();
   }
   function button(x,y,w,h,label,color){
@@ -353,8 +420,8 @@
   });
 
   function resetGame(){
-    Object.assign(player,{x:80,y:GROUND-player.standingH,w:34,h:player.standingH,vx:0,vy:0,grounded:true,facing:1,crouching:false,depth:0,punching:false,punchTimer:0,dashTimer:0,dashDirection:1});
-    npcs.forEach(n=>{if(n.type==="walker")n.stopped=false;if(n.dialogue)n.line=0;});
+    Object.assign(player,{x:80,y:GROUND-player.standingH,w:34,h:player.standingH,vx:0,vy:0,grounded:true,facing:1,crouching:false,depth:0,punching:false,punchTimer:0,dashTimer:0,dashDirection:1,walkPhase:0});
+    npcs.forEach(n=>{if(n.type==="walker"){n.stopped=false;n.walkPhase=0;}if(n.type==="standing")n.idlePhase=0;if(n.dialogue)n.line=0;});
     npcs[0].x=480;npcs[0].direction=1;npcs[1].x=920;
     npcs[2].x=-200;npcs[3].x=WORLD+200;npcs[6].x=-900;npcs[9].x=WORLD+900;npcs[12].x=-1500;
     for(const n of npcs)if(n.type!=="bike")n.y=sidewalkY;
