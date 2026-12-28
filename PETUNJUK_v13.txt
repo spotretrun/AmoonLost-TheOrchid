@@ -1,0 +1,14 @@
+AmoonLost'TheOrchid — Cinematic Opening v1.3
+
+Upload/replace ONLY v13.js in the ROOT of your GitHub repository.
+Do not edit game.js. Keep index.html script order:
+<script src="./game.js"></script>
+<script src="./v13.js"></script>
+
+The opening automatically starts after the Start button:
+- establishing sky shot and camera descent
+- school and fence reveal
+- Amoon jumps the fence
+- security guard chases Amoon
+- chase continues as view transitions to the road
+The normal game.js remains responsible for player controls and the Pause button.
