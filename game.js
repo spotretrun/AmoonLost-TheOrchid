@@ -11,10 +11,13 @@
   const groundY = 385;
   const gravity = 0.65;
 
+  // CAMERA
   let cam = 0;
+  let camY = 0;
   let zoom = 1;
-  const minZoom = 0.65;
-  const maxZoom = 1.5;
+
+  const minZoom = 0.15;
+  const maxZoom = 3.0;
   const zoomStep = 0.1;
 
   let lastTime = 0;
@@ -71,10 +74,16 @@
 
   // CAMERA ZOOM
   function changeZoom(amount) {
+    const oldZoom = zoom;
+
     zoom = Math.max(
       minZoom,
       Math.min(maxZoom, zoom + amount)
     );
+
+    if (oldZoom !== zoom) {
+      updateCamera(true);
+    }
   }
 
   function zoomIn() {
@@ -83,6 +92,52 @@
 
   function zoomOut() {
     changeZoom(-zoomStep);
+  }
+
+  // CAMERA FOLLOW
+  function updateCamera(snap = false) {
+    const visibleWidth = W / zoom;
+    const visibleHeight = H / zoom;
+
+    // Player berada sedikit ke kiri dari tengah layar
+    const targetX = player.x -
+      visibleWidth * 0.35;
+
+    // Kamera mengikuti ketinggian player saat lompat
+    const playerCenterY = player.y + player.h / 2;
+
+    const targetY = playerCenterY -
+      visibleHeight * 0.55;
+
+    // Batas horizontal dunia
+    const maxCamX = Math.max(
+      0,
+      worldWidth - visibleWidth
+    );
+
+    const wantedX = Math.max(
+      0,
+      Math.min(targetX, maxCamX)
+    );
+
+    // Batas vertikal kamera.
+    // Kamera boleh melihat langit di atas tanah.
+    const maxCamY = groundY - visibleHeight * 0.35;
+    const minCamY = -visibleHeight * 0.7;
+
+    const wantedY = Math.max(
+      minCamY,
+      Math.min(targetY, maxCamY)
+    );
+
+    if (snap) {
+      cam = wantedX;
+      camY = wantedY;
+    } else {
+      // Gerakan kamera halus
+      cam += (wantedX - cam) * 0.12;
+      camY += (wantedY - camY) * 0.14;
+    }
   }
 
   // ACTIONS
@@ -157,7 +212,6 @@
       setKey("down", true);
     }
 
-    // ZOOM KEYBOARD
     if (!e.repeat) {
       if (key === "+" || key === "=") zoomIn();
       if (key === "-" || key === "_") zoomOut();
@@ -264,24 +318,45 @@
 
   // BACKGROUND DRAWING
   function drawBackground() {
+    // Langit mengisi seluruh area pandangan,
+    // termasuk area di luar background asli.
+    const visibleWidth = W / zoom;
+    const visibleHeight = H / zoom;
+
     g.fillStyle = "#87ceeb";
     g.fillRect(
-      cam - 1000,
-      -H,
-      W * 4,
-      H * 3
+      cam,
+      camY,
+      visibleWidth,
+      visibleHeight
     );
 
     if (!bg.complete || !bg.naturalWidth) return;
 
+    // Ukuran asli background mengikuti rasio gambar.
     const scale = H / bg.naturalHeight;
     const tileWidth = bg.naturalWidth * scale;
 
-    const startX = Math.floor(cam / tileWidth) * tileWidth;
-    const endX = cam + W / zoom + tileWidth;
+    // Background hanya digambar pada area dunia
+    // yang memang tertutup oleh gambar.
+    const startX = Math.max(
+      0,
+      Math.floor(cam / tileWidth) * tileWidth
+    );
+
+    const endX = Math.min(
+      worldWidth,
+      cam + visibleWidth + tileWidth
+    );
 
     for (let x = startX; x < endX; x += tileWidth) {
-      g.drawImage(bg, x, 0, tileWidth, H);
+      g.drawImage(
+        bg,
+        x,
+        0,
+        tileWidth,
+        H
+      );
     }
   }
 
@@ -434,16 +509,8 @@
       player.grounded = false;
     }
 
-    // CAMERA FOLLOW WITH ZOOM
-    const visibleWidth = W / zoom;
-
-    cam = Math.max(
-      0,
-      Math.min(
-        player.x - visibleWidth * 0.35,
-        worldWidth - visibleWidth
-      )
-    );
+    // CAMERA FOLLOW
+    updateCamera(false);
   }
 
   // DRAW
@@ -452,10 +519,14 @@
 
     g.save();
 
-    // ZOOM FROM SCREEN CENTER
-    g.translate(0, H / 2);
+    // Kamera mengikuti posisi horizontal dan vertikal.
+    // Zoom dilakukan dari tengah layar.
+    g.translate(W / 2, H / 2);
     g.scale(zoom, zoom);
-    g.translate(-cam, -H / 2);
+    g.translate(
+      -W / 2 - cam,
+      -H / 2 - camY
+    );
 
     drawBackground();
     drawPlayer();
@@ -491,7 +562,10 @@
     });
 
     cam = 0;
+    camY = 0;
     zoom = 1;
+
+    updateCamera(true);
   }
 
   // START GAME
@@ -505,6 +579,25 @@
   const again = document.querySelector("#again");
 
   if (restart) restart.addEventListener("click", resetGame);
+  if (again) again.addEventListener("click", resetGame);
+
+  // GAME LOOP
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+
+    const deltaMs = Math.min(timestamp - lastTime, 50);
+    lastTime = timestamp;
+
+    update(deltaMs);
+    draw();
+
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+ (restart) restart.addEventListener("click", resetGame);
   if (again) again.addEventListener("click", resetGame);
 
   // GAME LOOP
