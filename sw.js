@@ -1,5 +1,5 @@
 
-const CACHE = "amoon-orchid-v9";
+const CACHE = "amoon-orchid-v10";
 
 const CORE_FILES = [
   "./",
@@ -14,7 +14,20 @@ const CORE_FILES = [
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(CORE_FILES);
+
+    await Promise.all(
+      CORE_FILES.map(async file => {
+        try {
+          const response = await fetch(file);
+          if (response.ok) {
+            await cache.put(file, response);
+          }
+        } catch (error) {
+          console.warn("Cache gagal:", file, error);
+        }
+      })
+    );
+
     await self.skipWaiting();
   })());
 });
@@ -25,7 +38,9 @@ self.addEventListener("activate", event => {
 
     await Promise.all(
       keys
-        .filter(key => key !== CACHE)
+        .filter(key =>
+          key.startsWith("amoon-orchid-") && key !== CACHE
+        )
         .map(key => caches.delete(key))
     );
 
@@ -71,7 +86,9 @@ self.addEventListener("fetch", event => {
     try {
       return await fetch(event.request);
     } catch (error) {
-      return new Response("File tidak tersedia", { status: 503 });
+      return new Response("File tidak tersedia", {
+        status: 503
+      });
     }
   })());
 });
