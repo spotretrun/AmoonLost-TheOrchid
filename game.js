@@ -145,28 +145,34 @@
     cam=Math.max(0,Math.min(1450,p.x-250));
   }
 
-  // GAMBAR PIJAKAN ASPAL
   function drawPlatform(a){
-    // Sisi tanah/batu
-    g.fillStyle='#393c48';
-    g.fillRect(a.x,a.y+5,a.w,a.h-5);
+  // BADAN ASPAL ABU-ABU
+  g.fillStyle='#555b65';
+  g.fillRect(a.x,a.y,a.w,a.h);
 
-    // Permukaan aspal
-    g.fillStyle='#777b83';
-    g.fillRect(a.x,a.y,a.w,7);
+  // PERMUKAAN ASPAL
+  g.fillStyle='#777b83';
+  g.fillRect(a.x,a.y,a.w,7);
 
-    // Lapisan permukaan
-    g.fillStyle='#555b65';
-    g.fillRect(a.x,a.y+7,a.w,5);
+  // TEKSTUR KERIKIL
+  for(let x=a.x+8;x<a.x+a.w-5;x+=23){
+    g.fillStyle='#a5a5a0';
+    g.fillRect(x,a.y+2,2,2);
 
-    // Kerikil kecil
-    for(let x=a.x+8;x<a.x+a.w-5;x+=23){
-      g.fillStyle='#a5a5a0';
-      g.fillRect(x,a.y+2,2,2);
+    g.fillStyle='#353944';
+    g.fillRect(x+9,a.y+13,3,2);
+  }
 
-      g.fillStyle='#353944';
-      g.fillRect(x+9,a.y+13,3,2);
-    }
+  // RETAKAN ASPAL
+  g.strokeStyle='#343945';
+  g.lineWidth=1;
+  g.beginPath();
+  g.moveTo(a.x+35,a.y+2);
+  g.lineTo(a.x+39,a.y+5);
+  g.lineTo(a.x+43,a.y+2);
+  g.stroke();
+}
+
 
     // Tekstur sisi tanah
     for(let x=a.x+12;x<a.x+a.w-8;x+=38){
