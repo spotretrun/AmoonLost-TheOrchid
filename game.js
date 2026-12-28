@@ -12,12 +12,17 @@
   const gravity = 0.65;
 
   let cam = 0;
+  let zoom = 1;
+  const minZoom = 0.65;
+  const maxZoom = 1.5;
+  const zoomStep = 0.1;
+
   let lastTime = 0;
   let gameStarted = false;
 
   // BACKGROUND
   const bg = new Image();
-bg.src = "./assets/backgrounds/background_baru.png";
+  bg.src = "./assets/backgrounds/background_baru.png";
 
   // PLAYER
   const player = {
@@ -62,6 +67,22 @@ bg.src = "./assets/backgrounds/background_baru.png";
     if (name in keysDown) {
       keysDown[name] = value;
     }
+  }
+
+  // CAMERA ZOOM
+  function changeZoom(amount) {
+    zoom = Math.max(
+      minZoom,
+      Math.min(maxZoom, zoom + amount)
+    );
+  }
+
+  function zoomIn() {
+    changeZoom(zoomStep);
+  }
+
+  function zoomOut() {
+    changeZoom(-zoomStep);
   }
 
   // ACTIONS
@@ -136,15 +157,22 @@ bg.src = "./assets/backgrounds/background_baru.png";
       setKey("down", true);
     }
 
+    // ZOOM KEYBOARD
     if (!e.repeat) {
+      if (key === "+" || key === "=") zoomIn();
+      if (key === "-" || key === "_") zoomOut();
+
       if (key === "e") performAction("dashForward");
       if (key === "q") performAction("dashBackward");
       if (key === "j") performAction("punch");
     }
 
     if ([
-      "arrowleft", "arrowright",
-      "arrowup", "arrowdown", " "
+      "arrowleft",
+      "arrowright",
+      "arrowup",
+      "arrowdown",
+      " "
     ].includes(key)) {
       e.preventDefault();
     }
@@ -170,25 +198,89 @@ bg.src = "./assets/backgrounds/background_baru.png";
     }
   });
 
+  // MOUSE WHEEL ZOOM
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+
+    if (e.deltaY < 0) {
+      zoomIn();
+    } else {
+      zoomOut();
+    }
+  }, { passive: false });
+
+  // MOBILE PINCH ZOOM
+  let pinchDistance = 0;
+
+  function getTouchDistance(touches) {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  canvas.addEventListener("touchstart", e => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+      pinchDistance = getTouchDistance(e.touches);
+    }
+  }, { passive: false });
+
+  canvas.addEventListener("touchmove", e => {
+    if (e.touches.length === 2) {
+      e.preventDefault();
+
+      const newDistance = getTouchDistance(e.touches);
+
+      if (pinchDistance > 0) {
+        const difference = newDistance - pinchDistance;
+
+        if (Math.abs(difference) > 5) {
+          changeZoom(difference * 0.003);
+          pinchDistance = newDistance;
+        }
+      }
+    }
+  }, { passive: false });
+
+  canvas.addEventListener("touchend", e => {
+    if (e.touches.length < 2) {
+      pinchDistance = 0;
+    }
+  });
+
+  canvas.addEventListener("touchcancel", () => {
+    pinchDistance = 0;
+  });
+
   window.addEventListener("blur", () => {
     Object.keys(keysDown).forEach(k => {
       keysDown[k] = false;
     });
+
     previousJump = false;
+    pinchDistance = 0;
   });
 
   // BACKGROUND DRAWING
   function drawBackground() {
     g.fillStyle = "#87ceeb";
-    g.fillRect(0, 0, W, H);
+    g.fillRect(
+      cam - 1000,
+      -H,
+      W * 4,
+      H * 3
+    );
 
     if (!bg.complete || !bg.naturalWidth) return;
 
     const scale = H / bg.naturalHeight;
     const tileWidth = bg.naturalWidth * scale;
-    const offset = cam % tileWidth;
 
-    for (let x = -offset; x < W; x += tileWidth) {
+    const startX = Math.floor(cam / tileWidth) * tileWidth;
+    const endX = cam + W / zoom + tileWidth;
+
+    for (let x = startX; x < endX; x += tileWidth) {
       g.drawImage(bg, x, 0, tileWidth, H);
     }
   }
@@ -342,12 +434,14 @@ bg.src = "./assets/backgrounds/background_baru.png";
       player.grounded = false;
     }
 
-    // CAMERA
+    // CAMERA FOLLOW WITH ZOOM
+    const visibleWidth = W / zoom;
+
     cam = Math.max(
       0,
       Math.min(
-        player.x - W * 0.35,
-        worldWidth - W
+        player.x - visibleWidth * 0.35,
+        worldWidth - visibleWidth
       )
     );
   }
@@ -356,11 +450,16 @@ bg.src = "./assets/backgrounds/background_baru.png";
   function draw() {
     g.clearRect(0, 0, W, H);
 
-    drawBackground();
-
     g.save();
-    g.translate(-cam, 0);
+
+    // ZOOM FROM SCREEN CENTER
+    g.translate(0, H / 2);
+    g.scale(zoom, zoom);
+    g.translate(-cam, -H / 2);
+
+    drawBackground();
     drawPlayer();
+
     g.restore();
   }
 
@@ -392,6 +491,7 @@ bg.src = "./assets/backgrounds/background_baru.png";
     });
 
     cam = 0;
+    zoom = 1;
   }
 
   // START GAME
