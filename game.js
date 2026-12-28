@@ -17,7 +17,7 @@
 
   // BACKGROUND
   const bg = new Image();
-  bg.src = "./assets/backgrounds/level1_school_morning_map.png";
+bg.src = "./assets/backgrounds/background_baru.png";
 
   // PLAYER
   const player = {
