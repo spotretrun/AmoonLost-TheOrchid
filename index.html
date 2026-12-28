@@ -10,7 +10,9 @@
 <title>AmoonLost'TheOrchid</title>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 html, body {
   margin: 0;
@@ -36,7 +38,6 @@ main {
   width: 100%;
   height: 100%;
   object-fit: fill;
-  touch-action: none;
 }
 
 .brand {
@@ -51,6 +52,7 @@ main {
   pointer-events: none;
 }
 
+/* GAME CONTROLS */
 .controls {
   position: absolute;
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -81,10 +83,8 @@ main {
 button {
   pointer-events: auto;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
   color: white;
-  background: rgba(25, 34, 51, .88);
+  background: rgba(25,34,51,.88);
   border: 2px solid rgba(255,255,255,.55);
   border-radius: 13px;
   min-width: 48px;
@@ -106,10 +106,157 @@ button:active {
   font-size: 22px;
 }
 
-.crouch { background: rgba(25,34,51,.88); }
-.jump { background: rgba(104,78,120,.95); }
-.dash { background: rgba(42,95,125,.95); }
-.punch { background: rgba(140,65,65,.95); }
+.jump {
+  background: rgba(104,78,120,.95);
+}
+
+.dash {
+  background: rgba(42,95,125,.95);
+}
+
+.punch {
+  background: rgba(140,65,65,.95);
+}
+
+/* MENU */
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 20px;
+  background:
+    radial-gradient(ellipse at center, rgba(65,48,82,.75), transparent 65%),
+    linear-gradient(145deg, #101522, #171629 55%, #0b101c);
+}
+
+.menu-content {
+  width: min(90%, 430px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+}
+
+.menu-title {
+  font-size: clamp(30px, 7vw, 54px);
+  letter-spacing: 5px;
+  font-weight: 900;
+  color: #eee3f5;
+  text-shadow: 0 0 22px rgba(190,145,220,.35);
+}
+
+.menu-subtitle {
+  font-size: 15px;
+  letter-spacing: 7px;
+  color: #c6a8dc;
+  margin-top: -8px;
+}
+
+.menu-line {
+  width: 75%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #a98abb, transparent);
+  margin: 12px 0;
+}
+
+.menu-description {
+  color: #aaa6b7;
+  font-size: 12px;
+  letter-spacing: 2px;
+  margin-bottom: 14px;
+}
+
+.play-button {
+  width: 190px;
+  height: 50px;
+  border-radius: 7px;
+  border: 1px solid #c3a3d5;
+  background: rgba(113,79,135,.45);
+  font-size: 15px;
+  letter-spacing: 4px;
+  box-shadow: 0 0 18px rgba(160,110,190,.15);
+}
+
+.play-button:active {
+  background: #8b639e;
+}
+
+.about-button {
+  width: 130px;
+  height: 38px;
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 7px;
+  background: transparent;
+  font-size: 11px;
+  letter-spacing: 3px;
+}
+
+.menu-footer {
+  position: absolute;
+  bottom: 18px;
+  color: #777486;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+/* ABOUT */
+#aboutScreen {
+  display: none;
+}
+
+.back-button {
+  margin-top: 20px;
+  width: 130px;
+  height: 42px;
+  background: #554267;
+  font-size: 12px;
+}
+
+/* LOADING */
+#loadingScreen {
+  display: none;
+  z-index: 9;
+}
+
+.loading-title {
+  font-size: 23px;
+  letter-spacing: 5px;
+  color: #e5d5ef;
+  margin-bottom: 25px;
+}
+
+.loading-track {
+  width: min(75%, 300px);
+  height: 6px;
+  background: #393044;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.loading-bar {
+  height: 100%;
+  width: 0%;
+  background: #c5a2dc;
+  border-radius: 20px;
+  animation: loading 1.5s linear forwards;
+}
+
+@keyframes loading {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+.loading-text {
+  margin-top: 15px;
+  color: #aaa0b8;
+  font-size: 11px;
+  letter-spacing: 2px;
+}
 
 #overlay {
   display: none;
@@ -142,10 +289,74 @@ button:active {
 
 <body>
 <main>
+
   <div class="brand">AMOON LOST · THE ORCHID</div>
 
   <canvas id="game" width="800" height="450"></canvas>
 
+  <!-- MAIN MENU -->
+  <section class="screen" id="menuScreen">
+    <div class="menu-content">
+      <div class="menu-title">AMOON LOST</div>
+      <div class="menu-subtitle">THE ORCHID</div>
+
+      <div class="menu-line"></div>
+
+      <div class="menu-description">
+        A STORY WAITING TO BE FOUND
+      </div>
+
+      <button class="play-button" id="playButton">
+        PLAY
+      </button>
+
+      <button class="about-button" id="aboutButton">
+        ABOUT
+      </button>
+    </div>
+
+    <div class="menu-footer">
+      A MOONLIT JOURNEY
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="screen" id="aboutScreen">
+    <div class="menu-content">
+      <div class="menu-title" style="font-size:30px">
+        ABOUT
+      </div>
+
+      <div class="menu-line"></div>
+
+      <p style="color:#c5b8d0;font-size:13px;line-height:1.8">
+        AmoonLost'TheOrchid is a story-driven
+        adventure about a journey, memories,
+        and something waiting to be found.
+      </p>
+
+      <button class="back-button" id="backButton">
+        BACK
+      </button>
+    </div>
+  </section>
+
+  <!-- LOADING -->
+  <section class="screen" id="loadingScreen">
+    <div class="loading-title">
+      LOADING GAME
+    </div>
+
+    <div class="loading-track">
+      <div class="loading-bar"></div>
+    </div>
+
+    <div class="loading-text">
+      PREPARING YOUR JOURNEY...
+    </div>
+  </section>
+
+  <!-- GAME CONTROLS -->
   <div class="controls">
     <div class="pad">
       <button data-k="left">◀</button>
@@ -165,15 +376,46 @@ button:active {
     <h2>LEVEL COMPLETE</h2>
     <button id="again">Main lagi</button>
   </div>
+
 </main>
 
 <script src="game.js"></script>
+
 <script>
+const menuScreen = document.querySelector("#menuScreen");
+const aboutScreen = document.querySelector("#aboutScreen");
+const loadingScreen = document.querySelector("#loadingScreen");
+
+document.querySelector("#playButton").addEventListener("click", () => {
+  menuScreen.style.display = "none";
+  loadingScreen.style.display = "flex";
+
+  // Visual loading only
+  setTimeout(() => {
+    loadingScreen.style.display = "none";
+
+    if (window.startGame) {
+      window.startGame();
+    }
+  }, 1500);
+});
+
+document.querySelector("#aboutButton").addEventListener("click", () => {
+  menuScreen.style.display = "none";
+  aboutScreen.style.display = "flex";
+});
+
+document.querySelector("#backButton").addEventListener("click", () => {
+  aboutScreen.style.display = "none";
+  menuScreen.style.display = "flex";
+});
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(console.error);
   });
 }
 </script>
+
 </body>
 </html>
