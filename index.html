@@ -10,9 +10,7 @@
 <title>AmoonLost'TheOrchid</title>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 html, body {
   margin: 0;
@@ -59,16 +57,25 @@ main {
   left: 0;
   right: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  padding: 0 18px;
+  padding: 0 12px;
   z-index: 3;
+  pointer-events: none;
+  gap: 8px;
+}
+
+.pad, .actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   pointer-events: none;
 }
 
-.pad {
-  display: flex;
-  gap: 12px;
+.actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  max-width: 62%;
 }
 
 button {
@@ -77,12 +84,13 @@ button {
   user-select: none;
   -webkit-user-select: none;
   color: white;
-  background: rgba(25, 34, 51, .82);
+  background: rgba(25, 34, 51, .88);
   border: 2px solid rgba(255,255,255,.55);
-  border-radius: 17px;
-  min-width: 64px;
-  height: 62px;
-  font-size: 24px;
+  border-radius: 13px;
+  min-width: 48px;
+  height: 54px;
+  padding: 0 9px;
+  font-size: 13px;
   font-weight: 800;
   box-shadow: 0 4px 0 rgba(0,0,0,.4);
 }
@@ -93,22 +101,15 @@ button:active {
   box-shadow: none;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.pad button {
+  min-width: 55px;
+  font-size: 22px;
 }
 
-.crouch {
-  font-size: 13px;
-  min-width: 68px;
-}
-
-.jump {
-  min-width: 82px;
-  background: rgba(104,78,120,.9);
-  font-size: 13px;
-}
+.crouch { background: rgba(25,34,51,.88); }
+.jump { background: rgba(104,78,120,.95); }
+.dash { background: rgba(42,95,125,.95); }
+.punch { background: rgba(140,65,65,.95); }
 
 #overlay {
   display: none;
@@ -153,7 +154,10 @@ button:active {
 
     <div class="actions">
       <button class="crouch" data-k="down">CROUCH</button>
-      <button class="jump" data-k="jump">JUMP ↑</button>
+      <button class="jump" data-k="jump">JUMP</button>
+      <button class="dash" data-action="dashBackward">DASH ◀</button>
+      <button class="dash" data-action="dashForward">DASH ▶</button>
+      <button class="punch" data-action="punch">PUNCH</button>
     </div>
   </div>
 
