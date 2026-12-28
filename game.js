@@ -7,6 +7,7 @@
 
   const W = 800;
   const H = 450;
+
   const worldWidth = 6000;
   const groundY = 385;
   const gravity = 0.65;
@@ -16,12 +17,9 @@
   let camY = 0;
   let zoom = 1;
 
-  const minZoom = 0.15;
-  const maxZoom = 3.0;
+  const minZoom = 0.12;
+  const maxZoom = 2.2;
   const zoomStep = 0.1;
-
-  let lastTime = 0;
-  let gameStarted = false;
 
   // BACKGROUND
   const bg = new Image();
@@ -35,28 +33,19 @@
     h: 48,
     standingH: 48,
     crouchH: 27,
-
     vx: 0,
     vy: 0,
     speed: 4,
     jump: -12,
-
     grounded: true,
     facing: 1,
     crouching: false,
-
-    jumpsUsed: 0,
-    maxJumps: 2,
-
+    punching: false,
+    punchTimer: 0,
     dashTimer: 0,
-    dashCooldown: 0,
-    dashSpeed: 11,
-    dashDirection: 1,
-
-    punchTimer: 0
+    dashDirection: 1
   };
 
-  // INPUT
   const keysDown = {
     left: false,
     right: false,
@@ -64,104 +53,17 @@
     down: false
   };
 
-  let previousJump = false;
+  let gameStarted = false;
+  let lastTime = 0;
 
+  // INPUT
   function setKey(name, value) {
     if (name in keysDown) {
       keysDown[name] = value;
     }
   }
 
-  // CAMERA ZOOM
-  function changeZoom(amount) {
-    const oldZoom = zoom;
-
-    zoom = Math.max(
-      minZoom,
-      Math.min(maxZoom, zoom + amount)
-    );
-
-    if (oldZoom !== zoom) {
-      updateCamera(true);
-    }
-  }
-
-  function zoomIn() {
-    changeZoom(zoomStep);
-  }
-
-  function zoomOut() {
-    changeZoom(-zoomStep);
-  }
-
-  // CAMERA FOLLOW
-  function updateCamera(snap = false) {
-    const visibleWidth = W / zoom;
-    const visibleHeight = H / zoom;
-
-    // Player berada sedikit ke kiri dari tengah layar
-    const targetX = player.x -
-      visibleWidth * 0.35;
-
-    // Kamera mengikuti ketinggian player saat lompat
-    const playerCenterY = player.y + player.h / 2;
-
-    const targetY = playerCenterY -
-      visibleHeight * 0.55;
-
-    // Batas horizontal dunia
-    const maxCamX = Math.max(
-      0,
-      worldWidth - visibleWidth
-    );
-
-    const wantedX = Math.max(
-      0,
-      Math.min(targetX, maxCamX)
-    );
-
-    // Batas vertikal kamera.
-    // Kamera boleh melihat langit di atas tanah.
-    const maxCamY = groundY - visibleHeight * 0.35;
-    const minCamY = -visibleHeight * 0.7;
-
-    const wantedY = Math.max(
-      minCamY,
-      Math.min(targetY, maxCamY)
-    );
-
-    if (snap) {
-      cam = wantedX;
-      camY = wantedY;
-    } else {
-      // Gerakan kamera halus
-      cam += (wantedX - cam) * 0.12;
-      camY += (wantedY - camY) * 0.14;
-    }
-  }
-
-  // ACTIONS
-  function performAction(action) {
-    if (!gameStarted) return;
-
-    if (action === "dashForward" && player.dashCooldown <= 0) {
-      player.dashTimer = 180;
-      player.dashCooldown = 650;
-      player.dashDirection = player.facing;
-    }
-
-    if (action === "dashBackward" && player.dashCooldown <= 0) {
-      player.dashTimer = 180;
-      player.dashCooldown = 650;
-      player.dashDirection = -player.facing;
-    }
-
-    if (action === "punch") {
-      player.punchTimer = 180;
-    }
-  }
-
-  // MOBILE MOVEMENT
+  // MOBILE BUTTONS
   document.querySelectorAll("[data-k]").forEach(btn => {
     const name = btn.dataset.k;
 
@@ -184,14 +86,6 @@
     btn.addEventListener("lostpointercapture", release);
   });
 
-  // MOBILE ACTION BUTTONS
-  document.querySelectorAll("[data-action]").forEach(btn => {
-    btn.addEventListener("pointerdown", e => {
-      e.preventDefault();
-      performAction(btn.dataset.action);
-    });
-  });
-
   // KEYBOARD
   document.addEventListener("keydown", e => {
     const key = e.key.toLowerCase();
@@ -212,22 +106,35 @@
       setKey("down", true);
     }
 
-    if (!e.repeat) {
-      if (key === "+" || key === "=") zoomIn();
-      if (key === "-" || key === "_") zoomOut();
-
-      if (key === "e") performAction("dashForward");
-      if (key === "q") performAction("dashBackward");
-      if (key === "j") performAction("punch");
+    if (key === "+" || key === "=") {
+      changeZoom(zoomStep);
     }
 
-    if ([
-      "arrowleft",
-      "arrowright",
-      "arrowup",
-      "arrowdown",
-      " "
-    ].includes(key)) {
+    if (key === "-" || key === "_") {
+      changeZoom(-zoomStep);
+    }
+
+    if (key === "j") {
+      punch();
+    }
+
+    if (key === "q") {
+      dash(-1);
+    }
+
+    if (key === "e") {
+      dash(1);
+    }
+
+    if (
+      [
+        "arrowleft",
+        "arrowright",
+        "arrowup",
+        "arrowdown",
+        " "
+      ].includes(key)
+    ) {
       e.preventDefault();
     }
   });
@@ -252,77 +159,131 @@
     }
   });
 
-  // MOUSE WHEEL ZOOM
+  window.addEventListener("blur", () => {
+    Object.keys(keysDown).forEach(k => {
+      keysDown[k] = false;
+    });
+  });
+
+  // ZOOM
+  function changeZoom(amount) {
+    zoom = Math.max(
+      minZoom,
+      Math.min(maxZoom, zoom + amount)
+    );
+
+    updateCamera(true);
+  }
+
   canvas.addEventListener("wheel", e => {
     e.preventDefault();
 
-    if (e.deltaY < 0) {
-      zoomIn();
-    } else {
-      zoomOut();
-    }
+    changeZoom(e.deltaY < 0 ? zoomStep : -zoomStep);
   }, { passive: false });
 
-  // MOBILE PINCH ZOOM
-  let pinchDistance = 0;
-
-  function getTouchDistance(touches) {
-    const dx = touches[0].clientX - touches[1].clientX;
-    const dy = touches[0].clientY - touches[1].clientY;
-
-    return Math.sqrt(dx * dx + dy * dy);
-  }
+  // PINCH ZOOM
+  let pinchStartDistance = 0;
+  let pinchStartZoom = 1;
 
   canvas.addEventListener("touchstart", e => {
     if (e.touches.length === 2) {
-      e.preventDefault();
-      pinchDistance = getTouchDistance(e.touches);
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+
+      pinchStartDistance = Math.hypot(dx, dy);
+      pinchStartZoom = zoom;
     }
-  }, { passive: false });
+  }, { passive: true });
 
   canvas.addEventListener("touchmove", e => {
     if (e.touches.length === 2) {
       e.preventDefault();
 
-      const newDistance = getTouchDistance(e.touches);
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
 
-      if (pinchDistance > 0) {
-        const difference = newDistance - pinchDistance;
+      const distance = Math.hypot(dx, dy);
 
-        if (Math.abs(difference) > 5) {
-          changeZoom(difference * 0.003);
-          pinchDistance = newDistance;
-        }
+      if (pinchStartDistance > 0) {
+        zoom = Math.max(
+          minZoom,
+          Math.min(
+            maxZoom,
+            pinchStartZoom * distance / pinchStartDistance
+          )
+        );
+
+        updateCamera(true);
       }
     }
   }, { passive: false });
 
   canvas.addEventListener("touchend", e => {
     if (e.touches.length < 2) {
-      pinchDistance = 0;
+      pinchStartDistance = 0;
     }
   });
 
-  canvas.addEventListener("touchcancel", () => {
-    pinchDistance = 0;
-  });
+  // DASH
+  function dash(direction) {
+    if (!gameStarted) return;
 
-  window.addEventListener("blur", () => {
-    Object.keys(keysDown).forEach(k => {
-      keysDown[k] = false;
-    });
+    player.dashDirection = direction;
+    player.dashTimer = 10;
+    player.facing = direction;
+  }
 
-    previousJump = false;
-    pinchDistance = 0;
-  });
+  // PUNCH
+  function punch() {
+    if (!gameStarted) return;
 
-  // BACKGROUND DRAWING
-  function drawBackground() {
-    // Langit mengisi seluruh area pandangan,
-    // termasuk area di luar background asli.
+    player.punching = true;
+    player.punchTimer = 12;
+  }
+
+  // CAMERA FOLLOW
+  function updateCamera(snap = false) {
     const visibleWidth = W / zoom;
     const visibleHeight = H / zoom;
 
+    const targetX = player.x - visibleWidth * 0.35;
+
+    const playerCenterY = player.y + player.h / 2;
+    const targetY = playerCenterY - visibleHeight * 0.55;
+
+    // Horizontal camera can move beyond background edges.
+    const wantedX = Math.max(
+      -visibleWidth * 0.5,
+      Math.min(
+        targetX,
+        worldWidth - visibleWidth * 0.5
+      )
+    );
+
+    // Vertical camera follows jumping.
+    const wantedY = Math.max(
+      -visibleHeight * 0.7,
+      Math.min(
+        targetY,
+        groundY - visibleHeight * 0.35
+      )
+    );
+
+    if (snap) {
+      cam = wantedX;
+      camY = wantedY;
+    } else {
+      cam += (wantedX - cam) * 0.12;
+      camY += (wantedY - camY) * 0.16;
+    }
+  }
+
+  // BACKGROUND
+  function drawBackground() {
+    const visibleWidth = W / zoom;
+    const visibleHeight = H / zoom;
+
+    // Sky outside the background.
     g.fillStyle = "#87ceeb";
     g.fillRect(
       cam,
@@ -333,12 +294,9 @@
 
     if (!bg.complete || !bg.naturalWidth) return;
 
-    // Ukuran asli background mengikuti rasio gambar.
     const scale = H / bg.naturalHeight;
     const tileWidth = bg.naturalWidth * scale;
 
-    // Background hanya digambar pada area dunia
-    // yang memang tertutup oleh gambar.
     const startX = Math.max(
       0,
       Math.floor(cam / tileWidth) * tileWidth
@@ -350,65 +308,60 @@
     );
 
     for (let x = startX; x < endX; x += tileWidth) {
-      g.drawImage(
-        bg,
-        x,
-        0,
-        tileWidth,
-        H
-      );
+      g.drawImage(bg, x, 0, tileWidth, H);
     }
   }
 
-  // PLACEHOLDER CHARACTER
+  // PLAYER DRAWING
   function drawPlayer() {
     g.save();
 
-    g.translate(
-      player.x + player.w / 2,
-      player.y
-    );
+    const drawX = player.x + player.w / 2;
+    const drawY = player.y;
 
+    g.translate(drawX, drawY);
     g.scale(player.facing, 1);
 
-    // BODY
-    g.fillStyle = "#263238";
-    g.fillRect(
-      -player.w / 2,
-      0,
-      player.w,
-      player.h
-    );
+    const h = player.h;
 
-    // HEAD
+    // Shadow
+    g.fillStyle = "rgba(0,0,0,0.22)";
+    g.beginPath();
+    g.ellipse(
+      0,
+      player.grounded ? h + 3 : h + 12,
+      19,
+      5,
+      0,
+      0,
+      Math.PI * 2
+    );
+    g.fill();
+
+    // Body
+    g.fillStyle = "#263238";
+    g.fillRect(-player.w / 2, 0, player.w, h);
+
+    // Head
     g.fillStyle = "#f0c5a0";
     g.fillRect(-12, -14, 24, 18);
 
-    // HAIR
+    // Hair
     g.fillStyle = "#30251f";
     g.fillRect(-13, -16, 26, 8);
 
-    // EYE
+    // Eye
     g.fillStyle = "#222";
     g.fillRect(8, -7, 3, 3);
 
-    // CLOTHING
+    // Scarf
     g.fillStyle = "#a66a9c";
     g.fillRect(0, 5, 17, 5);
 
-    // PUNCH EFFECT
-    if (player.punchTimer > 0) {
+    // Punch visual
+    if (player.punching) {
       g.fillStyle = "#f0c5a0";
-      g.fillRect(13, 7, 22, 9);
-
-      g.strokeStyle = "#fff";
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(32, 5);
-      g.lineTo(43, 0);
-      g.moveTo(35, 12);
-      g.lineTo(48, 12);
-      g.stroke();
+      g.fillRect(15, 12, 22, 8);
     }
 
     g.restore();
@@ -422,6 +375,7 @@
 
     // CROUCH
     const wasCrouching = player.crouching;
+
     player.crouching = keysDown.down && player.grounded;
 
     if (player.grounded) {
@@ -436,8 +390,8 @@
       }
     }
 
-    // NORMAL MOVEMENT
-    if (!player.crouching && player.dashTimer <= 0) {
+    // MOVEMENT
+    if (!player.crouching) {
       if (keysDown.left) {
         player.vx = -player.speed;
         player.facing = -1;
@@ -451,44 +405,132 @@
 
     // DASH
     if (player.dashTimer > 0) {
-      player.vx = player.dashDirection * player.dashSpeed;
-      player.dashTimer = Math.max(
-        0,
-        player.dashTimer - deltaMs
-      );
+      player.vx = player.dashDirection * 11;
+      player.dashTimer--;
     }
 
-    // DOUBLE JUMP
-    const jumpPressed = keysDown.jump && !previousJump;
-
+    // JUMP
     if (
-      jumpPressed &&
-      !player.crouching &&
-      player.jumpsUsed < player.maxJumps
+      keysDown.jump &&
+      player.grounded &&
+      !player.crouching
     ) {
       player.vy = player.jump;
       player.grounded = false;
-      player.jumpsUsed++;
     }
 
-    previousJump = keysDown.jump;
-
-    // COOLDOWNS
-    player.dashCooldown = Math.max(
-      0,
-      player.dashCooldown - deltaMs
-    );
-
-    player.punchTimer = Math.max(
-      0,
-      player.punchTimer - deltaMs
-    );
-
-    // PHYSICS
     player.x += player.vx;
 
+    // GRAVITY
     player.vy += gravity;
     player.y += player.vy;
+
+    // WORLD BOUNDARIES
+    player.x = Math.max(
+      0,
+      Math.min(worldWidth - player.w, player.x)
+    );
+
+    // GROUND COLLISION
+    if (
+      player.y + player.h >= groundY &&
+      player.vy >= 0
+    ) {
+      player.y = groundY - player.h;
+      player.vy = 0;
+      player.grounded = true;
+    }
+
+    // PUNCH TIMER
+    if (player.punchTimer > 0) {
+      player.punchTimer--;
+    } else {
+      player.punching = false;
+    }
+
+    updateCamera();
+  }
+
+  // DRAW
+  function draw() {
+    g.clearRect(0, 0, W, H);
+
+    g.save();
+
+    // Camera transform
+    g.translate(W / 2, H / 2);
+    g.scale(zoom, zoom);
+    g.translate(
+      -W / 2 - cam,
+      -H / 2 - camY
+    );
+
+    drawBackground();
+    drawPlayer();
+
+    g.restore();
+  }
+
+  // RESET
+  function resetGame() {
+    player.x = 80;
+    player.y = groundY - player.standingH;
+    player.h = player.standingH;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = true;
+    player.facing = 1;
+    player.crouching = false;
+    player.punching = false;
+    player.punchTimer = 0;
+    player.dashTimer = 0;
+
+    Object.keys(keysDown).forEach(k => {
+      keysDown[k] = false;
+    });
+
+    zoom = 1;
+    cam = 0;
+    camY = 0;
+
+    updateCamera(true);
+  }
+
+  // MENU START
+  window.startGame = () => {
+    resetGame();
+    gameStarted = true;
+  };
+
+  // RESTART BUTTONS
+  const restart = document.querySelector("#restart");
+  const again = document.querySelector("#again");
+
+  if (restart) {
+    restart.addEventListener("click", resetGame);
+  }
+
+  if (again) {
+    again.addEventListener("click", resetGame);
+  }
+
+  // GAME LOOP
+  function loop(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+
+    const deltaMs = Math.min(timestamp - lastTime, 50);
+    lastTime = timestamp;
+
+    update(deltaMs);
+    draw();
+
+    requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+r.vy;
 
     // WORLD BOUNDARIES
     player.x = Math.max(
