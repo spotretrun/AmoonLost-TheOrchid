@@ -1,4 +1,4 @@
-const CACHE = "amoon-orchid-v13";
+const CACHE = "amoon-orchid-v14";
 const CORE_FILES = [
   "./",
   "./index.html",
