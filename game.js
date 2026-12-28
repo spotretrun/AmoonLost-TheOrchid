@@ -46,7 +46,7 @@
     const tx=player.x+player.w/2-vw*0.5;
     const ty=player.y+player.h/2-vh*0.5;
     const maxX=Math.max(0,WORLD-vw), maxY=Math.max(0,H-vh);
-    const x=Math.max(0,Math.min(tx,maxX));
+    const x=Math.min(tx,maxX);
     const y=Math.max(0,Math.min(ty,maxY));
     if(snap){cameraX=x;cameraY=y;}
     else {cameraX+=(x-cameraX)*0.12;cameraY+=(y-cameraY)*0.14;}
@@ -267,7 +267,7 @@
   }
   function draw(){
     g.clearRect(0,0,W,H);g.save();
-    g.translate(W/2,H/2);g.scale(zoom,zoom);g.translate(-W/2-cameraX,-H/2-cameraY);
+    g.scale(zoom,zoom);g.translate(-cameraX,-cameraY);
     drawBackground();npcs.forEach(n=>n.type==="bike"?drawBike(n):drawPerson(n));drawPlayer();g.restore();
     if(started){roundedRect(W-54,12,42,38,8,"rgba(0,0,0,.72)");g.fillStyle="#fff";g.fillRect(W-40,22,5,18);g.fillRect(W-28,22,5,18);}
     drawDialogue();if(paused)drawPauseMenu();if(confirmRestart)drawRestartConfirm();
@@ -288,7 +288,7 @@
     }
     if(dialogue){nextDialogue();return;}
     if(sx>=W-62&&sx<=W&&sy>=5&&sy<=58){togglePause();return;}
-    const wx=(sx-W/2)/zoom+W/2+cameraX,wy=(sy-H/2)/zoom+H/2+cameraY;
+    const wx=sx/zoom+cameraX,wy=sy/zoom+cameraY;
     for(const n of npcs){
       if(n.type==="bike")continue;
       if(wx>=n.x-22&&wx<=n.x+22&&wy>=n.y-14&&wy<=n.y+n.h+5){
