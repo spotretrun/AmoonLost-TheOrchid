@@ -1,3 +1,4 @@
+
 (()=>{
   const c=document.querySelector('#game');
   const g=c.getContext('2d');
@@ -9,12 +10,13 @@
 
   // BACKGROUND LEVEL 1
   const bg=new Image();
-  bg.src='assets/backgrounds/level1_school_morning_map.png';
+  bg.src='./assets/backgrounds/level1_school_morning_map.png';
 
   const keys={left:false,right:false,jump:false};
+
   let p,cam,score,lives,flowers,enemies,frame,done,prevJump,last=0;
 
-  // PLATFORM DAN TANAH
+  // PLATFORM
   const plats=[
     {x:0,y:385,w:440,h:90},
     {x:500,y:385,w:350,h:90},
@@ -91,7 +93,8 @@
 
     p.x=Math.max(35,cam+40);
     p.y=280;
-    p.vx=p.vy=0;
+    p.vx=0;
+    p.vy=0;
     p.inv=100;
   }
 
@@ -159,7 +162,6 @@
     cam=Math.max(0,Math.min(1450,p.x-250));
   }
 
-  // GAMBAR DUNIA GAME
   function draw(){
 
     // BACKGROUND SEKOLAH PAGI
@@ -191,7 +193,7 @@
       }
     }
 
-    // BUNGA
+    // BUNGA ANGGREK
     for(const f of flowers){
       if(!f.taken){
         g.save();
@@ -270,9 +272,9 @@
     requestAnimationFrame(loop);
   }
 
-  // KONTROL LAYAR SENTUH
+  // TOMBOL HP
   document.querySelectorAll('[data-k]').forEach(b=>{
-    let k=b.dataset.k;
+    const k=b.dataset.k;
 
     b.addEventListener('pointerdown',e=>{
       e.preventDefault();
@@ -285,7 +287,7 @@
     });
   });
 
-  // KONTROL KEYBOARD
+  // KEYBOARD
   addEventListener('keydown',e=>{
     if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key)){
       e.preventDefault();
@@ -307,5 +309,4 @@
 
   reset();
   requestAnimationFrame(loop);
-
 })();
