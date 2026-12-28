@@ -414,8 +414,10 @@ document.querySelector("#playButton").addEventListener("click", () => {
   setTimeout(() => {
     loadingScreen.style.display = "none";
 
-    if (window.startGame) {
-      window.startGame();
+    if (typeof window.startGame === "function") {
+  window.startGame();
+} else {
+  alert("ERROR: game.js gagal dijalankan! Periksa file game.js.");
     }
   }, 1500);
 });
