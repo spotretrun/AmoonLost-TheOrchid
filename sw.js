@@ -1,5 +1,5 @@
 
-const CACHE = "amoon-orchid-v7";
+const CACHE = "amoon-orchid-v8";
 
 const CORE_FILES = [
   "./",
@@ -23,7 +23,9 @@ self.addEventListener("activate", event => {
     const keys = await caches.keys();
 
     await Promise.all(
-      keys.filter(key => key !== CACHE).map(key => caches.delete(key))
+      keys
+        .filter(key => key !== CACHE)
+        .map(key => caches.delete(key))
     );
 
     await self.clients.claim();
