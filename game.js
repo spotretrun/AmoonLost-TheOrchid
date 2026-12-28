@@ -1,299 +1,306 @@
 
-(()=>{
-  const c=document.querySelector('#game');
-  const g=c.getContext('2d');
-  const W=800,H=450;
+(() => {
+  const canvas = document.querySelector("#game");
+  const g = canvas.getContext("2d");
 
-  const lifeEl=document.querySelector('#lives');
-  const overlay=document.querySelector('#overlay');
+  const W = 800;
+  const H = 450;
 
-  // BACKGROUND LEVEL 1
-  const bg=new Image();
-  bg.src='./assets/backgrounds/level1_school_morning_map.png';
+  canvas.width = W;
+  canvas.height = H;
 
-  const keys={left:false,right:false,jump:false};
+  // BACKGROUND
+  const bg = new Image();
+  bg.src = "./assets/backgrounds/level1_school_morning_map.png";
 
-  let p,cam,lives,enemies,frame,done,prevJump,last=0;
+  // GAME SETTINGS
+  const worldWidth = 2250;
+  const gravity = 0.65;
 
-  // PLATFORM LEVEL 1
-  // Permukaan aspal dengan sisi tanah/batu.
-  const plats=[
-    {x:0,y:385,w:440,h:90},
-    {x:500,y:385,w:350,h:90},
-    {x:920,y:385,w:330,h:90},
-    {x:1320,y:385,w:430,h:90},
-    {x:1850,y:385,w:400,h:90},
+  let cam = 0;
+  let keys = {};
+  let gameOver = false;
 
-    // Pijakan tambahan
-    {x:250,y:290,w:130,h:18},
-    {x:630,y:300,w:140,h:18},
-    {x:1020,y:280,w:150,h:18},
-    {x:1450,y:290,w:150,h:18},
-    {x:1950,y:290,w:160,h:18}
+  // PLAYER
+  const player = {
+    x: 80,
+    y: 250,
+    w: 34,
+    h: 48,
+    vx: 0,
+    vy: 0,
+    speed: 4,
+    jump: -12,
+    grounded: false
+  };
+
+  // PLATFORMS
+  // Tanah utama dibuat menyambung tanpa celah.
+  const plats = [
+    { x: 0, y: 385, w: worldWidth, h: 90 },
+
+    // Platform melayang
+    { x: 250, y: 290, w: 130, h: 18 },
+    { x: 630, y: 300, w: 140, h: 18 },
+    { x: 1020, y: 280, w: 150, h: 18 },
+    { x: 1450, y: 290, w: 150, h: 18 },
+    { x: 1950, y: 290, w: 160, h: 18 }
   ];
 
-  function reset(){
-    p={
-      x:60,y:346,vx:0,vy:0,
-      w:27,h:39,ground:false,inv:0
+  // INPUT
+  document.addEventListener("keydown", e => {
+    keys[e.key.toLowerCase()] = true;
+
+    if (
+      e.key === " " ||
+      e.key.startsWith("Arrow")
+    ) {
+      e.preventDefault();
+    }
+  });
+
+  document.addEventListener("keyup", e => {
+    keys[e.key.toLowerCase()] = false;
+  });
+
+  document.querySelectorAll("[data-k]").forEach(btn => {
+    const key = btn.dataset.k;
+
+    btn.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      keys[key] = true;
+      btn.setPointerCapture(e.pointerId);
+    });
+
+    const release = e => {
+      e.preventDefault();
+      keys[key] = false;
     };
 
-    cam=0;
-    lives=3;
-    frame=0;
-    done=false;
-    prevJump=false;
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointercancel", release);
+    btn.addEventListener("lostpointercapture", release);
+  });
 
-    enemies=[
-      {x:350,min:320,max:410,v:1.1},
-      {x:1080,min:970,max:1190,v:1.4},
-      {x:1600,min:1450,max:1700,v:1.2},
-      {x:2070,min:1930,max:2170,v:1.3}
-    ].map(e=>({...e,y:350}));
+  // DRAW BACKGROUND
+  function drawBackground() {
+    if (bg.complete && bg.naturalWidth > 0) {
+      const scale = H / bg.height;
+      const imageWidth = bg.width * scale;
 
-    lifeEl.textContent=3;
-    overlay.style.display='none';
+      const offset = cam * 0.25;
+
+      for (let x = -offset; x < W; x += imageWidth) {
+        g.drawImage(
+          bg,
+          x,
+          0,
+          imageWidth,
+          H
+        );
+      }
+    } else {
+      g.fillStyle = "#87ceeb";
+      g.fillRect(0, 0, W, H);
+    }
   }
 
-  function hit(a,b){
-    return a.x<b.x+b.w &&
-      a.x+a.w>b.x &&
-      a.y<b.y+b.h &&
-      a.y+a.h>b.y;
-  }
+  // DRAW PLATFORM
+  function drawPlatform(a) {
+    // Top surface: asphalt
+    g.fillStyle = "#777b80";
+    g.fillRect(a.x, a.y, a.w, 8);
 
-  function end(){
-    done=true;
-    overlay.style.display='block';
+    // Main body
+    g.fillStyle = "#555b60";
+    g.fillRect(
+      a.x,
+      a.y + 8,
+      a.w,
+      a.h - 8
+    );
 
-    document.querySelector('#result').textContent='GAME OVER';
-    document.querySelector('#resultText').textContent=
-      'Coba lagi dan lanjutkan petualanganmu!';
-  }
+    // Asphalt texture
+    g.fillStyle = "#454b50";
 
-  function hurt(){
-    if(p.inv>0)return;
-
-    lives--;
-    lifeEl.textContent=lives;
-
-    if(lives<=0){
-      end();
-      return;
+    for (let x = a.x + 12; x < a.x + a.w; x += 55) {
+      g.fillRect(x, a.y + 20, 3, 3);
+      g.fillRect(x + 20, a.y + 43, 2, 2);
     }
 
-    p.x=Math.max(35,cam+40);
-    p.y=groundY()-39;
-    p.vx=0;
-    p.vy=0;
-    p.inv=100;
+    // Top highlight
+    g.fillStyle = "#a0a4a8";
+    g.fillRect(a.x, a.y, a.w, 2);
   }
 
-  function groundY(){
-    return 385;
+  // DRAW PLAYER
+  function drawPlayer() {
+    g.fillStyle = "#263238";
+    g.fillRect(
+      player.x,
+      player.y,
+      player.w,
+      player.h
+    );
+
+    // Head
+    g.fillStyle = "#f0c5a0";
+    g.fillRect(
+      player.x + 5,
+      player.y - 14,
+      24,
+      18
+    );
+
+    // Hair
+    g.fillStyle = "#30251f";
+    g.fillRect(
+      player.x + 4,
+      player.y - 16,
+      26,
+      8
+    );
+
+    // Eye
+    g.fillStyle = "#222";
+    g.fillRect(
+      player.x + 23,
+      player.y - 7,
+      3,
+      3
+    );
   }
 
-  function update(){
-    if(done)return;
+  // COLLISION
+  function collision() {
+    player.grounded = false;
 
-    frame++;
+    for (const a of plats) {
+      const overlap =
+        player.x + player.w > a.x &&
+        player.x < a.x + a.w;
 
-    if(p.inv>0)p.inv--;
+      const falling =
+        player.vy >= 0;
 
-    p.vx=keys.right?3.6:keys.left?-3.6:0;
+      const previousBottom =
+        player.y + player.h - player.vy;
 
-    if(keys.jump&&!prevJump&&p.ground){
-      p.vy=-10.8;
-      p.ground=false;
-    }
+      const currentBottom =
+        player.y + player.h;
 
-    prevJump=keys.jump;
-
-    p.vy=Math.min(p.vy+.48,12);
-    p.x=Math.max(0,p.x+p.vx);
-
-    const old=p.y;
-    p.y+=p.vy;
-    p.ground=false;
-
-    // COLLISION PLATFORM
-    for(const a of plats){
-      if(
-        p.x+p.w>a.x &&
-        p.x<a.x+a.w &&
-        old+p.h<=a.y+5 &&
-        p.y+p.h>=a.y &&
-        p.vy>=0
-      ){
-        p.y=a.y-p.h;
-        p.vy=0;
-        p.ground=true;
+      if (
+        overlap &&
+        falling &&
+        previousBottom <= a.y &&
+        currentBottom >= a.y
+      ) {
+        player.y = a.y - player.h;
+        player.vy = 0;
+        player.grounded = true;
       }
     }
-
-    // MUSUH
-    for(const e of enemies){
-      e.x+=e.v;
-
-      if(e.x<e.min||e.x>e.max)e.v*=-1;
-
-      if(hit(p,{x:e.x,y:e.y,w:28,h:35}))hurt();
-    }
-
-    if(p.y>H+80)hurt();
-
-    cam=Math.max(0,Math.min(1450,p.x-250));
   }
 
-  function drawPlatform(a){
-  // BADAN ASPAL ABU-ABU
-  g.fillStyle='#555b65';
-  g.fillRect(a.x,a.y,a.w,a.h);
+  // UPDATE
+  function update() {
+    if (gameOver) return;
 
-  // PERMUKAAN ASPAL
-  g.fillStyle='#777b83';
-  g.fillRect(a.x,a.y,a.w,7);
+    player.vx = 0;
 
-  // TEKSTUR KERIKIL
-  for(let x=a.x+8;x<a.x+a.w-5;x+=23){
-    g.fillStyle='#a5a5a0';
-    g.fillRect(x,a.y+2,2,2);
-
-    g.fillStyle='#353944';
-    g.fillRect(x+9,a.y+13,3,2);
-  }
-
-  // RETAKAN ASPAL
-  g.strokeStyle='#343945';
-  g.lineWidth=1;
-  g.beginPath();
-  g.moveTo(a.x+35,a.y+2);
-  g.lineTo(a.x+39,a.y+5);
-  g.lineTo(a.x+43,a.y+2);
-  g.stroke();
-}
-
-
-    // Tekstur sisi tanah
-    for(let x=a.x+12;x<a.x+a.w-8;x+=38){
-      g.fillStyle='#494b56';
-      g.fillRect(x,a.y+25,9,3);
+    if (keys["a"] || keys["arrowleft"]) {
+      player.vx = -player.speed;
     }
 
-    // Retakan kecil
-    g.strokeStyle='#343945';
-    g.lineWidth=1;
-    g.beginPath();
-    g.moveTo(a.x+35,a.y+2);
-    g.lineTo(a.x+39,a.y+5);
-    g.lineTo(a.x+43,a.y+2);
-    g.stroke();
+    if (keys["d"] || keys["arrowright"]) {
+      player.vx = player.speed;
+    }
+
+    if (
+      (keys["w"] ||
+       keys["arrowup"] ||
+       keys[" "]) &&
+      player.grounded
+    ) {
+      player.vy = player.jump;
+      player.grounded = false;
+    }
+
+    player.x += player.vx;
+    player.vy += gravity;
+    player.y += player.vy;
+
+    if (player.x < 0) {
+      player.x = 0;
+    }
+
+    if (player.x > worldWidth - player.w) {
+      player.x = worldWidth - player.w;
+    }
+
+    collision();
+
+    if (player.y > H + 100) {
+      gameOver = true;
+    }
+
+    cam = Math.max(
+      0,
+      Math.min(
+        player.x - W * 0.35,
+        worldWidth - W
+      )
+    );
   }
 
-  function draw(){
-    // BACKGROUND
-    if(bg.complete&&bg.naturalWidth>0){
-      g.drawImage(bg,0,0,W,H);
-    }else{
-      const sky=g.createLinearGradient(0,0,0,H);
-      sky.addColorStop(0,'#75c8f5');
-      sky.addColorStop(1,'#d8edff');
-      g.fillStyle=sky;
-      g.fillRect(0,0,W,H);
-    }
+  // DRAW
+  function draw() {
+    g.clearRect(0, 0, W, H);
+
+    drawBackground();
 
     g.save();
-    g.translate(-cam,0);
+    g.translate(-cam, 0);
 
-    // PLATFORM
-    for(const a of plats){
+    // Platforms
+    for (const a of plats) {
       drawPlatform(a);
     }
 
-    // MUSUH
-    for(const e of enemies){
-      g.fillStyle='#222433';
-      g.fillRect(e.x,e.y+8,28,27);
-
-      g.fillStyle='#9d83b0';
-      g.fillRect(e.x+3,e.y,22,20);
-
-      g.fillStyle='white';
-      g.fillRect(e.x+7,e.y+7,5,6);
-      g.fillRect(e.x+18,e.y+7,5,6);
-    }
-
-    // KARAKTER
-    if(p.inv===0||Math.floor(frame/5)%2===0){
-      g.fillStyle='#27213b';
-      g.fillRect(p.x+4,p.y+11,20,27);
-
-      g.fillStyle='#d9a889';
-      g.fillRect(p.x+5,p.y,19,19);
-
-      g.fillStyle='#3b3047';
-      g.fillRect(p.x+3,p.y-3,21,8);
-
-      g.fillStyle='#e9d5b4';
-      g.fillRect(p.x+8,p.y+7,3,4);
-      g.fillRect(p.x+18,p.y+7,3,4);
-
-      g.fillStyle='#b57b9d';
-      g.fillRect(p.x+3,p.y+20,23,7);
-
-      g.fillStyle='#292238';
-      g.fillRect(p.x+3,p.y+34,9,5);
-      g.fillRect(p.x+17,p.y+34,9,5);
-    }
+    drawPlayer();
 
     g.restore();
   }
 
-  function loop(t){
-    if(t-last>1000/30){
-      update();
-      draw();
-      last=t;
-    }
-
+  // GAME LOOP
+  function loop() {
+    update();
+    draw();
     requestAnimationFrame(loop);
   }
 
-  // TOMBOL HP
-  document.querySelectorAll('[data-k]').forEach(b=>{
-    const k=b.dataset.k;
+  // RESTART
+  const restart = document.querySelector("#restart");
+  const again = document.querySelector("#again");
 
-    b.addEventListener('pointerdown',e=>{
-      e.preventDefault();
-      keys[k]=true;
-      b.setPointerCapture(e.pointerId);
-    });
+  function resetGame() {
+    player.x = 80;
+    player.y = 250;
+    player.vx = 0;
+    player.vy = 0;
+    player.grounded = false;
 
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>{
-      b.addEventListener(ev,()=>keys[k]=false);
-    });
-  });
+    cam = 0;
+    gameOver = false;
+  }
 
-  // KEYBOARD
-  addEventListener('keydown',e=>{
-    if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key)){
-      e.preventDefault();
-    }
+  if (restart) {
+    restart.addEventListener("click", resetGame);
+  }
 
-    if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;
-    if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
-    if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=true;
-  },{passive:false});
+  if (again) {
+    again.addEventListener("click", resetGame);
+  }
 
-  addEventListener('keyup',e=>{
-    if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;
-    if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
-    if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=false;
-  });
-
-  document.querySelector('#restart').onclick=
-  document.querySelector('#again').onclick=reset;
-
-  reset();
-  requestAnimationFrame(loop);
+  loop();
 })();
