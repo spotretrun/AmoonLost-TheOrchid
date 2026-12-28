@@ -1,5 +1,4 @@
-
-const CACHE = "amoon-orchid-v4";
+const CACHE = "amoon-orchid-v5";
 
 const CORE_FILES = [
   "./",
@@ -7,7 +6,9 @@ const CORE_FILES = [
   "./game.js",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
-  "./icons/icon-512.png"
+  "./icons/icon-512.png",
+  "./assets/character/crouch/crouch_right.png",
+  "./assets/character/crouch/crouch_left.png"
 ];
 
 self.addEventListener("install", event => {
@@ -21,54 +22,41 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-
     await Promise.all(
-      keys
-        .filter(key => key !== CACHE)
-        .map(key => caches.delete(key))
+      keys.filter(key => key !== CACHE).map(key => caches.delete(key))
     );
-
     await self.clients.claim();
   })());
 });
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
-
   const url = new URL(event.request.url);
 
-  if (url.pathname.endsWith("/game.js") ||
-      url.pathname.endsWith("/index.html")) {
+  if (url.pathname.endsWith("/game.js") || url.pathname.endsWith("/index.html")) {
     event.respondWith((async () => {
       try {
-        const response = await fetch(event.request, {
-          cache: "no-store"
-        });
-
+        const response = await fetch(event.request, {cache: "no-store"});
         if (response.ok) {
           const cache = await caches.open(CACHE);
           await cache.put(event.request, response.clone());
         }
-
         return response;
       } catch (error) {
         return await caches.match(event.request) ||
-          new Response("File tidak tersedia", {status:503});
+          new Response("File tidak tersedia", {status: 503});
       }
     })());
-
     return;
   }
 
   event.respondWith((async () => {
     const cached = await caches.match(event.request);
-
     if (cached) return cached;
-
     try {
       return await fetch(event.request);
     } catch (error) {
-      return new Response("File tidak tersedia", {status:503});
+      return new Response("File tidak tersedia", {status: 503});
     }
   })());
 });
