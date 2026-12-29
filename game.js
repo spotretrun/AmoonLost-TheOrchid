@@ -72,10 +72,26 @@
   shopAssets.tokonail.src = "./assets/props/tokonail.png";
   shopAssets.tokgalon.src = "./assets/props/tokgalon.png";
 
+  // Crop rasio vertikal/horizontal (tanpa padding putih atas-bawah) agar 3 ruko sejajar & menyambung
   const shops = [
-    { id: "tokoaa", name: "Toko Aa", x: 120, scale: 0.38, floorPixel: 876, doorX: 265, roomLeft: 145, roomRight: 390, cashierX: 305 },
-    { id: "tokonail", name: "Toko Nail", x: 485, scale: 0.38, floorPixel: 687, doorX: 620, roomLeft: 515, roomRight: 745, cashierX: 675, benchX: 590 },
-    { id: "tokgalon", name: "Agen Gas & Galon", x: 850, scale: 0.38, floorPixel: 840, doorX: 1010, roomLeft: 875, roomRight: 1125, cashierX: 1015 }
+    {
+      id: "tokoaa", name: "Toko Aa",
+      x: 110, targetW: 255, targetH: 158,
+      crop: { x: 0.08, y: 0.30, w: 0.84, h: 0.46 },
+      doorX: 240, roomLeft: 130, roomRight: 350, cashierX: 265
+    },
+    {
+      id: "tokonail", name: "Toko Nail",
+      x: 363, targetW: 265, targetH: 168,
+      crop: { x: 0.03, y: 0.30, w: 0.94, h: 0.49 },
+      doorX: 475, roomLeft: 380, roomRight: 605, cashierX: 525, benchX: 565
+    },
+    {
+      id: "tokgalon", name: "Agen Gas & Galon",
+      x: 626, targetW: 250, targetH: 166,
+      crop: { x: 0.09, y: 0.27, w: 0.82, h: 0.47 },
+      doorX: 750, roomLeft: 645, roomRight: 860, cashierX: 755
+    }
   ];
 
   const shopImageReady = id =>
@@ -751,32 +767,16 @@
 
     g.translate(-cameraX, -cameraY);
 
-    // Pijakan trotoar & jalan mengikuti proporsi background.png (foto ke-2)
-    // tanpa menimpa penuh langit/gedung di atasnya
-    g.fillStyle = "rgba(203, 213, 225, 0.35)";
-    g.fillRect(0, SIDEWALK_TOP, WORLD, ROAD_TOP - SIDEWALK_TOP);
-    g.fillStyle = "rgba(148, 163, 184, 0.45)";
-    g.fillRect(0, ROAD_TOP - 4, WORLD, 4);
-
-    if (roadImg.complete && roadImg.naturalWidth > 0) {
-      const roadH = H - ROAD_TOP;
-      const roadTileW = roadImg.naturalWidth * (roadH / roadImg.naturalHeight);
-      const startX = -(cameraX % roadTileW);
-      for (let x = startX - roadTileW; x < cameraX + W / zoom + roadTileW; x += roadTileW) {
-        g.drawImage(roadImg, x, ROAD_TOP, roadTileW, roadH);
-      }
-    } else {
-      g.fillStyle = "#5a606c";
-      g.fillRect(0, ROAD_TOP, WORLD, H - ROAD_TOP + 120);
-    }
-
+    // Tanpa garis/kotak trotoar buatan agar background.png tampil apa adanya
     for (const shop of shops) {
       if (shopImageReady(shop.id)) {
         const img = shopAssets[shop.id];
-        const dw = img.naturalWidth * shop.scale;
-        const dh = img.naturalHeight * shop.scale;
-        const dy = GROUND - shop.floorPixel * shop.scale;
-        g.drawImage(img, shop.x, dy, dw, dh);
+        const sx = img.naturalWidth * shop.crop.x;
+        const sy = img.naturalHeight * shop.crop.y;
+        const sw = img.naturalWidth * shop.crop.w;
+        const sh = img.naturalHeight * shop.crop.h;
+        const dy = GROUND - shop.targetH + 14;
+        g.drawImage(img, sx, sy, sw, sh, shop.x, dy, shop.targetW, shop.targetH);
       } else {
         roundedRect(shop.x, GROUND - 150, 240, 150, 6, "#f8fafc");
         g.fillStyle = "#ef4444";
