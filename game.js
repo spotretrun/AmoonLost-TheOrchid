@@ -15,6 +15,12 @@
   canvas.width = W;
   canvas.height = H;
 
+  // Rentang depth yang selaras dengan trotoar/jalan pada background.png
+  const MIN_DEPTH = -14;
+  const MAX_DEPTH = 18;
+  const SIDEWALK_TOP = 248;
+  const ROAD_TOP = 286;
+
   let cameraX = 0, cameraY = 0, zoom = 1;
   const MIN_ZOOM = 1, MAX_ZOOM = 1.5, ZOOM_STEP = 0.05;
   let started = false, paused = false, confirmRestart = false;
@@ -67,40 +73,9 @@
   shopAssets.tokgalon.src = "./assets/props/tokgalon.png";
 
   const shops = [
-    {
-      id: "tokoaa",
-      name: "Toko Aa",
-      x: 120,
-      scale: 0.38,
-      floorPixel: 876,
-      doorX: 265,
-      roomLeft: 145,
-      roomRight: 390,
-      cashierX: 305
-    },
-    {
-      id: "tokonail",
-      name: "Toko Nail",
-      x: 485,
-      scale: 0.38,
-      floorPixel: 687,
-      doorX: 620,
-      roomLeft: 515,
-      roomRight: 745,
-      cashierX: 675,
-      benchX: 590
-    },
-    {
-      id: "tokgalon",
-      name: "Agen Gas & Galon",
-      x: 850,
-      scale: 0.38,
-      floorPixel: 840,
-      doorX: 1010,
-      roomLeft: 875,
-      roomRight: 1125,
-      cashierX: 1015
-    }
+    { id: "tokoaa", name: "Toko Aa", x: 120, scale: 0.38, floorPixel: 876, doorX: 265, roomLeft: 145, roomRight: 390, cashierX: 305 },
+    { id: "tokonail", name: "Toko Nail", x: 485, scale: 0.38, floorPixel: 687, doorX: 620, roomLeft: 515, roomRight: 745, cashierX: 675, benchX: 590 },
+    { id: "tokgalon", name: "Agen Gas & Galon", x: 850, scale: 0.38, floorPixel: 840, doorX: 1010, roomLeft: 875, roomRight: 1125, cashierX: 1015 }
   ];
 
   const shopImageReady = id =>
@@ -115,11 +90,8 @@
 
   function enterShop(shop) {
     interior = shop;
-    player.x = Math.max(
-      shop.roomLeft + 12,
-      Math.min(shop.roomRight - player.w - 12, shop.doorX)
-    );
-    player.depth = -24;
+    player.x = Math.max(shop.roomLeft + 12, Math.min(shop.roomRight - player.w - 12, shop.doorX));
+    player.depth = -10;
     player.y = GROUND - player.h;
     player.vx = 0;
     player.vy = 0;
@@ -170,29 +142,19 @@
     }
 
     const px = player.x + player.w / 2;
-    const benchDistance =
-      interior.benchX === undefined
-        ? Infinity
-        : Math.abs(px - interior.benchX);
+    const benchDistance = interior.benchX === undefined ? Infinity : Math.abs(px - interior.benchX);
     const cashierDistance = Math.abs(px - interior.cashierX);
 
     if (benchDistance < 42 && benchDistance < cashierDistance) {
       player.sitting = !player.sitting;
       player.vx = 0;
       player.dashTimer = 0;
-      showToast(
-        player.sitting
-          ? "Pemain duduk. Tekan INTERACT lagi untuk berdiri."
-          : "Pemain berdiri."
-      );
+      showToast(player.sitting ? "Pemain duduk. Tekan INTERACT lagi untuk berdiri." : "Pemain berdiri.");
       return;
     }
 
     if (cashierDistance < 52) {
-      showToast(
-        "Kasir " + interior.name +
-        " — sistem belanja akan ditambahkan nanti."
-      );
+      showToast("Kasir " + interior.name + " — sistem belanja akan ditambahkan nanti.");
       return;
     }
 
@@ -212,7 +174,7 @@
     const vh = H / zoom;
 
     const tx = player.x + player.w / 2 - vw * 0.5;
-    const ty = player.y + player.h / 2 + player.depth - vh * 0.5;
+    const ty = (player.y + player.h / 2 + player.depth * 0.45) - vh * 0.5;
 
     const maxX = Math.max(0, WORLD - vw);
     const maxY = Math.max(0, H - vh);
@@ -281,6 +243,10 @@
     paused = !paused;
     confirmRestart = false;
     clearKeys();
+  }
+
+  function pauseGame() {
+    if (started && !paused) togglePause();
   }
 
   function askRestart() {
@@ -477,10 +443,7 @@
       e.preventDefault();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
-      zoom = Math.max(
-        MIN_ZOOM,
-        Math.min(MAX_ZOOM, pinchZoom * Math.hypot(dx, dy) / pinchStart)
-      );
+      zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pinchZoom * Math.hypot(dx, dy) / pinchStart));
       updateCamera(true);
     }
   }, { passive: false });
@@ -495,14 +458,8 @@
         n.x += n.speed * n.direction;
         n.walkPhase = (n.walkPhase || 0) + Math.max(0.055, n.speed * 0.075);
 
-        if (n.x >= n.maxX) {
-          n.x = n.maxX;
-          n.direction = -1;
-        }
-        if (n.x <= n.minX) {
-          n.x = n.minX;
-          n.direction = 1;
-        }
+        if (n.x >= n.maxX) { n.x = n.maxX; n.direction = -1; }
+        if (n.x <= n.minX) { n.x = n.minX; n.direction = 1; }
       } else if (n.type === "bike") {
         n.x += n.speed * n.direction;
       } else if (n.type === "standing") {
@@ -530,25 +487,15 @@
     player.vx = 0;
 
     if (player.sitting) {
-      if (
-        interior &&
-        keys.down &&
-        Math.abs(player.x + player.w / 2 - interior.doorX) < 85
-      ) {
+      if (interior && keys.down && Math.abs(player.x + player.w / 2 - interior.doorX) < 85) {
         leaveShop();
       }
       updateCamera();
       return;
     }
 
-    if (keys.left) {
-      player.vx = -player.speed;
-      player.facing = -1;
-    }
-    if (keys.right) {
-      player.vx = player.speed;
-      player.facing = 1;
-    }
+    if (keys.left) { player.vx = -player.speed; player.facing = -1; }
+    if (keys.right) { player.vx = player.speed; player.facing = 1; }
 
     if (player.dashTimer > 0) {
       player.vx = player.dashDirection * 11;
@@ -563,34 +510,25 @@
     player.x += player.vx;
 
     if (interior) {
-      player.x = Math.max(
-        interior.roomLeft,
-        Math.min(interior.roomRight - player.w, player.x)
-      );
-
-      if (
-        keys.down &&
-        Math.abs(player.x + player.w / 2 - interior.doorX) < 85
-      ) {
+      player.x = Math.max(interior.roomLeft, Math.min(interior.roomRight - player.w, player.x));
+      if (keys.down && Math.abs(player.x + player.w / 2 - interior.doorX) < 85) {
         leaveShop();
       }
-      player.depth = -24;
+      player.depth = -10;
     } else {
       player.x = Math.max(0, Math.min(WORLD - player.w, player.x));
 
       if (keys.up) {
-        const door = shops.find(shop =>
-          Math.abs(player.x + player.w / 2 - shop.doorX) < 48
-        );
+        const door = shops.find(shop => Math.abs(player.x + player.w / 2 - shop.doorX) < 48);
         if (door) {
           enterShop(door);
         } else {
-          player.depth = Math.max(-58, player.depth - 2.8);
+          player.depth = Math.max(MIN_DEPTH, player.depth - 1.6);
         }
       }
 
       if (keys.down) {
-        player.depth = Math.min(38, player.depth + 2.8);
+        player.depth = Math.min(MAX_DEPTH, player.depth + 1.6);
       }
     }
 
@@ -606,15 +544,11 @@
     }
 
     if (Math.abs(player.vx) > 0.2 && player.grounded) {
-      player.walkPhase = (player.walkPhase || 0) +
-        Math.min(0.22, Math.abs(player.vx) * 0.045);
+      player.walkPhase = (player.walkPhase || 0) + Math.min(0.22, Math.abs(player.vx) * 0.045);
     }
 
-    if (player.punchTimer > 0) {
-      player.punchTimer--;
-    } else {
-      player.punching = false;
-    }
+    if (player.punchTimer > 0) player.punchTimer--;
+    else player.punching = false;
 
     updateCamera();
   }
@@ -639,14 +573,8 @@
   function drawPerson(n) {
     const phase = n.walkPhase || 0;
     const walking = n.type === "walker" && !n.stopped;
-    const swing = walking
-      ? Math.sin(phase) * 0.62
-      : Math.sin(n.idlePhase || 0) * 0.045;
-
-    const bob = walking
-      ? Math.abs(Math.sin(phase * 2)) * 1.4
-      : Math.sin((n.idlePhase || 0) * 1.5) * 0.45;
-
+    const swing = walking ? Math.sin(phase) * 0.62 : Math.sin(n.idlePhase || 0) * 0.045;
+    const bob = walking ? Math.abs(Math.sin(phase * 2)) * 1.4 : Math.sin((n.idlePhase || 0) * 1.5) * 0.45;
     const skin = "#efc4a4";
 
     g.save();
@@ -660,118 +588,54 @@
     g.strokeStyle = "#25252a";
     g.lineWidth = 7;
 
-    g.save();
-    g.translate(-5, 29);
-    g.rotate(legA);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(0, 13);
-    g.stroke();
-    g.fillStyle = "#202126";
-    g.beginPath();
-    g.ellipse(1, 14, 7, 3.2, 0, 0, Math.PI * 2);
-    g.fill();
+    g.save(); g.translate(-5, 29); g.rotate(legA);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 13); g.stroke();
+    g.fillStyle = "#202126"; g.beginPath(); g.ellipse(1, 14, 7, 3.2, 0, 0, Math.PI * 2); g.fill();
     g.restore();
 
-    g.save();
-    g.translate(5, 29);
-    g.rotate(legB);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(0, 13);
-    g.stroke();
-    g.fillStyle = "#202126";
-    g.beginPath();
-    g.ellipse(1, 14, 7, 3.2, 0, 0, Math.PI * 2);
-    g.fill();
+    g.save(); g.translate(5, 29); g.rotate(legB);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 13); g.stroke();
+    g.fillStyle = "#202126"; g.beginPath(); g.ellipse(1, 14, 7, 3.2, 0, 0, Math.PI * 2); g.fill();
     g.restore();
 
-    g.strokeStyle = skin;
-    g.lineWidth = 5.5;
+    g.strokeStyle = skin; g.lineWidth = 5.5;
+    g.save(); g.translate(-12, 13); g.rotate(walking ? -swing * 0.82 : -0.08);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-1, 13); g.stroke(); g.restore();
 
-    g.save();
-    g.translate(-12, 13);
-    g.rotate(walking ? -swing * 0.82 : -0.08);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(-1, 13);
-    g.stroke();
-    g.restore();
-
-    g.save();
-    g.translate(12, 13);
-    g.rotate(walking ? swing * 0.82 : 0.08);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(1, 13);
-    g.stroke();
-    g.restore();
+    g.save(); g.translate(12, 13); g.rotate(walking ? swing * 0.82 : 0.08);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(1, 13); g.stroke(); g.restore();
 
     roundedRect(-11, 9, 22, 23, 4, n.color);
 
     g.save();
-    g.beginPath();
-    g.rect(-11, 9, 22, 23);
-    g.clip();
-
+    g.beginPath(); g.rect(-11, 9, 22, 23); g.clip();
     if (n.pattern === "stripes") {
-      g.strokeStyle = "rgba(255,255,255,.58)";
-      g.lineWidth = 3;
-      for (let yy = 12; yy < 34; yy += 7) {
-        g.beginPath();
-        g.moveTo(-12, yy);
-        g.lineTo(12, yy);
-        g.stroke();
-      }
+      g.strokeStyle = "rgba(255,255,255,.58)"; g.lineWidth = 3;
+      for (let yy = 12; yy < 34; yy += 7) { g.beginPath(); g.moveTo(-12, yy); g.lineTo(12, yy); g.stroke(); }
     } else if (n.pattern === "dots") {
       g.fillStyle = "rgba(255,255,255,.75)";
-      for (let yy = 14; yy < 31; yy += 8) {
-        for (let xx = -7; xx < 9; xx += 8) {
-          g.beginPath();
-          g.arc(xx, yy, 1.5, 0, Math.PI * 2);
-          g.fill();
-        }
+      for (let yy = 14; yy < 31; yy += 8) for (let xx = -7; xx < 9; xx += 8) {
+        g.beginPath(); g.arc(xx, yy, 1.5, 0, Math.PI * 2); g.fill();
       }
     } else if (n.pattern === "plaid") {
-      g.strokeStyle = "rgba(245,235,210,.55)";
-      g.lineWidth = 1.5;
-      for (let xx = -9; xx < 12; xx += 7) {
-        g.beginPath();
-        g.moveTo(xx, 9);
-        g.lineTo(xx, 32);
-        g.stroke();
-      }
-      for (let yy = 13; yy < 32; yy += 7) {
-        g.beginPath();
-        g.moveTo(-11, yy);
-        g.lineTo(11, yy);
-        g.stroke();
-      }
+      g.strokeStyle = "rgba(245,235,210,.55)"; g.lineWidth = 1.5;
+      for (let xx = -9; xx < 12; xx += 7) { g.beginPath(); g.moveTo(xx, 9); g.lineTo(xx, 32); g.stroke(); }
+      for (let yy = 13; yy < 32; yy += 7) { g.beginPath(); g.moveTo(-11, yy); g.lineTo(11, yy); g.stroke(); }
     }
     g.restore();
 
     g.fillStyle = skin;
     g.fillRect(-4, 4, 8, 8);
-    g.beginPath();
-    g.ellipse(0, -1, 10, 12, 0, 0, Math.PI * 2);
-    g.fill();
+    g.beginPath(); g.ellipse(0, -1, 10, 12, 0, 0, Math.PI * 2); g.fill();
 
     g.fillStyle = n.hair || "#34251e";
-    g.beginPath();
-    g.arc(0, -5, 10, Math.PI, Math.PI * 2);
-    g.fill();
+    g.beginPath(); g.arc(0, -5, 10, Math.PI, Math.PI * 2); g.fill();
     g.fillRect(-10, -5, 3, 10);
-
-    if (n.gender === "female") {
-      g.fillRect(7, -5, 4, 17);
-    } else {
-      g.fillRect(7, -5, 3, 5);
-    }
+    if (n.gender === "female") g.fillRect(7, -5, 4, 17);
+    else g.fillRect(7, -5, 3, 5);
 
     g.fillStyle = "#242424";
-    g.beginPath();
-    g.arc(4, -1, 1.25, 0, Math.PI * 2);
-    g.fill();
+    g.beginPath(); g.arc(4, -1, 1.25, 0, Math.PI * 2); g.fill();
 
     g.restore();
   }
@@ -782,47 +646,22 @@
     g.scale(n.direction, 1);
 
     g.fillStyle = "#151515";
-    [-22, 25].forEach(x => {
-      g.beginPath();
-      g.arc(x, 22, 9, 0, Math.PI * 2);
-      g.fill();
-    });
-
+    [-22, 25].forEach(x => { g.beginPath(); g.arc(x, 22, 9, 0, Math.PI * 2); g.fill(); });
     g.fillStyle = "#999";
-    [-22, 25].forEach(x => {
-      g.beginPath();
-      g.arc(x, 22, 3, 0, Math.PI * 2);
-      g.fill();
-    });
+    [-22, 25].forEach(x => { g.beginPath(); g.arc(x, 22, 3, 0, Math.PI * 2); g.fill(); });
 
     g.fillStyle = n.bike === "sport" ? "#b52c35" : "#d6b34d";
     if (n.bike === "sport") {
-      g.beginPath();
-      g.moveTo(-18, 12);
-      g.lineTo(-5, 2);
-      g.lineTo(15, 5);
-      g.lineTo(28, 14);
-      g.lineTo(5, 18);
-      g.closePath();
-      g.fill();
+      g.beginPath(); g.moveTo(-18, 12); g.lineTo(-5, 2); g.lineTo(15, 5); g.lineTo(28, 14); g.lineTo(5, 18); g.closePath(); g.fill();
     } else {
       g.fillRect(-17, 8, 39, 10);
       g.fillRect(-8, 3, 18, 6);
     }
 
-    g.fillStyle = "#222";
-    g.fillRect(-7, 0, 18, 5);
-
-    g.fillStyle = n.color;
-    g.fillRect(-5, -17, 15, 18);
-
-    g.fillStyle = "#26282e";
-    g.beginPath();
-    g.arc(4, -22, 8.5, 0, Math.PI * 2);
-    g.fill();
-
-    g.fillStyle = "#79c7ea";
-    g.fillRect(5, -24, 6, 4);
+    g.fillStyle = "#222"; g.fillRect(-7, 0, 18, 5);
+    g.fillStyle = n.color; g.fillRect(-5, -17, 15, 18);
+    g.fillStyle = "#26282e"; g.beginPath(); g.arc(4, -22, 8.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#79c7ea"; g.fillRect(5, -24, 6, 4);
 
     g.restore();
   }
@@ -832,6 +671,15 @@
     const phase = player.walkPhase || 0;
     const bob = player.sitting ? 6 : (moving ? Math.abs(Math.sin(phase * 2)) * 1.6 : 0);
     const skin = "#f2c6a5";
+
+    // Bayangan kontak agar karakter selalu menjejak di pijakan sesuai depth
+    const footY = player.y + player.h + player.depth;
+    g.save();
+    g.fillStyle = "rgba(15, 23, 42, 0.28)";
+    g.beginPath();
+    g.ellipse(player.x + player.w / 2, footY + 1, 15, 4.2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
 
     g.save();
     g.translate(player.x + player.w / 2, player.y + player.depth + bob);
@@ -844,72 +692,37 @@
     g.strokeStyle = "#1f2937";
     g.lineWidth = 7.5;
 
-    g.save();
-    g.translate(-5, 31);
-    g.rotate(legA);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(0, 14);
-    g.stroke();
-    g.fillStyle = "#111827";
-    g.beginPath();
-    g.ellipse(2, 15, 7.5, 3.5, 0, 0, Math.PI * 2);
-    g.fill();
+    g.save(); g.translate(-5, 31); g.rotate(legA);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 14); g.stroke();
+    g.fillStyle = "#111827"; g.beginPath(); g.ellipse(2, 15, 7.5, 3.5, 0, 0, Math.PI * 2); g.fill();
     g.restore();
 
-    g.save();
-    g.translate(5, 31);
-    g.rotate(legB);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(0, 14);
-    g.stroke();
-    g.fillStyle = "#111827";
-    g.beginPath();
-    g.ellipse(2, 15, 7.5, 3.5, 0, 0, Math.PI * 2);
-    g.fill();
+    g.save(); g.translate(5, 31); g.rotate(legB);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 14); g.stroke();
+    g.fillStyle = "#111827"; g.beginPath(); g.ellipse(2, 15, 7.5, 3.5, 0, 0, Math.PI * 2); g.fill();
     g.restore();
 
-    g.strokeStyle = skin;
-    g.lineWidth = 6;
-
-    g.save();
-    g.translate(-12, 14);
-    g.rotate(moving ? -Math.sin(phase) * 0.75 : -0.08);
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(-1, 14);
-    g.stroke();
-    g.restore();
+    g.strokeStyle = skin; g.lineWidth = 6;
+    g.save(); g.translate(-12, 14); g.rotate(moving ? -Math.sin(phase) * 0.75 : -0.08);
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-1, 14); g.stroke(); g.restore();
 
     roundedRect(-12, 10, 24, 24, 5, "#2563eb");
 
-    g.save();
-    g.translate(12, 14);
+    g.save(); g.translate(12, 14);
     g.rotate(player.punching ? -1.45 : (moving ? Math.sin(phase) * 0.75 : 0.08));
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(1, 14);
-    g.stroke();
-    g.restore();
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(1, 14); g.stroke(); g.restore();
 
     g.fillStyle = skin;
     g.fillRect(-4, 4, 8, 8);
-    g.beginPath();
-    g.ellipse(0, -1, 11, 12.5, 0, 0, Math.PI * 2);
-    g.fill();
+    g.beginPath(); g.ellipse(0, -1, 11, 12.5, 0, 0, Math.PI * 2); g.fill();
 
     g.fillStyle = "#291d18";
-    g.beginPath();
-    g.arc(0, -5, 11, Math.PI, Math.PI * 2);
-    g.fill();
+    g.beginPath(); g.arc(0, -5, 11, Math.PI, Math.PI * 2); g.fill();
     g.fillRect(-11, -5, 4, 10);
     g.fillRect(7, -5, 4, 5);
 
     g.fillStyle = "#1f2937";
-    g.beginPath();
-    g.arc(4.5, -1, 1.4, 0, Math.PI * 2);
-    g.fill();
+    g.beginPath(); g.arc(4.5, -1, 1.4, 0, Math.PI * 2); g.fill();
 
     g.restore();
   }
@@ -938,19 +751,23 @@
 
     g.translate(-cameraX, -cameraY);
 
-    const sidewalkTop = sidewalkY + 28;
-    g.fillStyle = "#cbd5e1";
-    g.fillRect(0, sidewalkTop, WORLD, GROUND - sidewalkTop);
-    g.fillStyle = "#94a3b8";
-    g.fillRect(0, GROUND - 8, WORLD, 8);
+    // Pijakan trotoar & jalan mengikuti proporsi background.png (foto ke-2)
+    // tanpa menimpa penuh langit/gedung di atasnya
+    g.fillStyle = "rgba(203, 213, 225, 0.35)";
+    g.fillRect(0, SIDEWALK_TOP, WORLD, ROAD_TOP - SIDEWALK_TOP);
+    g.fillStyle = "rgba(148, 163, 184, 0.45)";
+    g.fillRect(0, ROAD_TOP - 4, WORLD, 4);
 
-    g.fillStyle = "#525866";
-    g.fillRect(0, GROUND, WORLD, H - GROUND + 120);
-
-    g.fillStyle = "#474d59";
-    for (let x = 0; x < WORLD; x += 64) {
-      g.fillRect(x + 12, GROUND + 24, 14, 4);
-      g.fillRect(x + 38, GROUND + 58, 18, 4);
+    if (roadImg.complete && roadImg.naturalWidth > 0) {
+      const roadH = H - ROAD_TOP;
+      const roadTileW = roadImg.naturalWidth * (roadH / roadImg.naturalHeight);
+      const startX = -(cameraX % roadTileW);
+      for (let x = startX - roadTileW; x < cameraX + W / zoom + roadTileW; x += roadTileW) {
+        g.drawImage(roadImg, x, ROAD_TOP, roadTileW, roadH);
+      }
+    } else {
+      g.fillStyle = "#5a606c";
+      g.fillRect(0, ROAD_TOP, WORLD, H - ROAD_TOP + 120);
     }
 
     for (const shop of shops) {
@@ -1025,6 +842,7 @@
 
   window.startGame = startGame;
   window.togglePause = togglePause;
+  window.pauseGame = pauseGame;
   window.askRestart = askRestart;
   window.restartGame = restartGame;
   window.nextDialogue = nextDialogue;
